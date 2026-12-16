@@ -14,8 +14,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Last Line">
-  <link rel="stylesheet" href="styles.css?v=20261208-turret">
-  <script src="game.js?v=20261208-turret" defer></script>
+  <link rel="stylesheet" href="styles.css?v=20261216-elements">
+  <link rel="preload" as="image" href="space-background.jpg">
+  <script src="game.js?v=20261216-elements" defer></script>
 </head>
 <body>
   <main class="app">
@@ -98,6 +99,7 @@
           <p class="upgrade-balance">Available gold: <strong id="upgrade-credits">0</strong></p>
           <div class="upgrade-tabs" aria-label="Armory sections">
             <button type="button" data-armory-tab="weapons" class="is-active" aria-pressed="true">Weapons</button>
+            <button type="button" data-armory-tab="elements" aria-pressed="false">Elements</button>
             <button type="button" data-armory-tab="skills" aria-pressed="false">Skill trees</button>
           </div>
           <section id="weapons-panel">
@@ -106,6 +108,13 @@
               <strong>Equipped: <span id="current-weapon">Rifle</span></strong>
             </div>
             <div class="weapon-grid" id="weapon-grid"></div>
+          </section>
+          <section id="elements-panel" hidden>
+            <div class="weapon-heading">
+              <span>Infuse every shot with one element. Press E to cycle while defending.</span>
+              <strong>Attuned: <span id="current-element">Fire</span></strong>
+            </div>
+            <div class="element-grid" id="element-grid"></div>
           </section>
           <section id="skills-panel" hidden>
             <div class="skill-trees">
@@ -161,6 +170,7 @@
       <div class="base-stats-heading"><span>Live base stats</span><strong id="stats-weapon">Rifle</strong></div>
       <dl class="base-stats-list">
         <div><dt>Damage</dt><dd id="stats-damage">1</dd></div>
+        <div><dt>Element</dt><dd id="stats-element">Fire · Burn</dd></div>
         <div><dt>Fire rate</dt><dd id="stats-fire-rate">4/s</dd></div>
         <div><dt>Crit chance</dt><dd id="stats-crit-chance">0%</dd></div>
         <div><dt>Crit amount</dt><dd id="stats-crit-amount">150%</dd></div>
@@ -182,6 +192,8 @@
       <span><strong>Pause:</strong> P or Esc</span>
       <span><strong>Mute:</strong> M</span>
       <span><strong>Weapon:</strong> <span id="footer-weapon">Rifle</span></span>
+      <span><strong>Element:</strong> <span id="footer-element">Fire</span> <kbd>E</kbd></span>
+      <span class="image-credit">Backdrop: <a href="https://science.nasa.gov/mission/webb/" target="_blank" rel="noreferrer">NASA / ESA / CSA / STScI</a></span>
     </footer>
   </main>
 </body>

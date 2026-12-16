@@ -12,8 +12,8 @@
  *    versioned static assets are immutable (URL contains the version tag), so they are cache-first.
  */
 
-const CACHE_VERSION = 'last-line-20261208-turret';
-const VERSION_TAG = 'v=20261208-turret';
+const CACHE_VERSION = 'last-line-20261216-elements';
+const VERSION_TAG = 'v=20261216-elements';
 
 const PRECACHE_URLS = [
   './',
@@ -25,7 +25,8 @@ const PRECACHE_URLS = [
   './icon-512.png',
   './icon-192-maskable.png',
   './icon-512-maskable.png',
-  './icon.png'
+  './icon.png',
+  './space-background.jpg'
 ];
 
 self.addEventListener('install', (event) => {

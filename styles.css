@@ -551,6 +551,81 @@ button:focus-visible {
   color: var(--accent-light);
 }
 
+.element-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.element-card {
+  --element-color: #ff7a45;
+  --element-rgb: 255, 122, 69;
+  display: flex;
+  min-width: 0;
+  min-height: 190px;
+  padding: 14px 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  align-items: center;
+  flex-direction: column;
+  background: var(--panel);
+  color: var(--text);
+  cursor: pointer;
+  text-align: center;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+
+.element-card:hover {
+  border-color: var(--element-color);
+  background: rgba(var(--element-rgb), 0.08);
+  transform: translateY(-1px);
+}
+
+.element-card.is-selected {
+  border-color: var(--element-color);
+  background: rgba(var(--element-rgb), 0.13);
+  box-shadow: inset 0 0 24px rgba(var(--element-rgb), 0.08);
+}
+
+.element-card .element-icon {
+  color: var(--element-color);
+  font-size: 1.8rem;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 0 16px rgba(var(--element-rgb), 0.65);
+}
+
+.element-card strong {
+  margin: 9px 0 4px;
+  color: var(--element-color);
+  font-size: 0.92rem;
+}
+
+.element-card .element-tag {
+  color: var(--text);
+  font-size: 0.61rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.element-card .element-description {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 0.65rem;
+  line-height: 1.45;
+}
+
+.element-card .element-action {
+  margin-top: auto;
+  padding-top: 10px;
+  color: var(--element-color);
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
 .skill-trees {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -785,6 +860,17 @@ button:focus-visible {
   font-weight: 600;
 }
 
+.game-footer .image-credit {
+  color: #718078;
+  font-size: 0.62rem;
+}
+
+.game-footer .image-credit a {
+  color: inherit;
+  text-decoration-color: rgba(142, 230, 174, 0.35);
+  text-underline-offset: 2px;
+}
+
 @media (max-width: 680px) {
   body {
     padding: 12px;
@@ -819,6 +905,19 @@ button:focus-visible {
 
   .weapon-card {
     min-height: 140px;
+  }
+
+  .element-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .element-card {
+    min-height: 0;
+  }
+
+  .upgrade-tabs button {
+    padding-right: 11px;
+    padding-left: 11px;
   }
 
   .skill-trees {
