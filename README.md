@@ -1,14 +1,14 @@
 # Last Line
 
-A browser and Windows desktop base-defense game.
+A browser and Windows desktop base-defense game set against a real NASA/Webb deep-space image, with gun and base skill trees plus Fire, Ice, and Lightning weapon infusions.
 
 ## Share with friends
 
 - **Browser:** send https://dyckhoffdavidw-eng.github.io/last-line-base-defense/ — no download or installation required.
 - **Mobile (Android & iOS):** open the browser link above on the phone, then tap **Install app** on Android, or **Share → Add to Home Screen** on iPhone/iPad. The game launches fullscreen with its own icon and works offline. Served over HTTPS with a strict Content-Security-Policy and a same-origin service worker.
 - **Windows:** two installers in each release:
-  - **Recommended:** https://github.com/dyckhoffdavidw-eng/last-line-base-defense/releases/download/v1.3.3/Last-Line-Setup-1.3.3.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
-  - **No-install option:** https://github.com/dyckhoffdavidw-eng/last-line-base-defense/releases/download/v1.3.3/Last-Line-1.3.3-win.zip — extract anywhere and double-click `Last Line.exe`. Runs without installing anything or needing Node.js/Electron.
+  - **Recommended:** https://github.com/dyckhoffdavidw-eng/last-line-base-defense/releases/download/v1.4.0/Last-Line-Setup-1.4.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
+  - **No-install option:** https://github.com/dyckhoffdavidw-eng/last-line-base-defense/releases/download/v1.4.0/Last-Line-1.4.0-win.zip — extract anywhere and double-click `Last Line.exe`. Runs without installing anything or needing Node.js/Electron.
 
 ## Play in a browser
 
@@ -38,7 +38,7 @@ npm start
 npm run dist
 ```
 
-The standalone executable is created at `dist\Last-Line-Setup-1.3.3.exe` (installer), with a `dist\Last Line-1.3.3-win.zip` no-install archive alongside it. Send either to other Windows users; they do not need Node.js or Electron installed.
+The standalone executable is created at `dist\Last-Line-Setup-1.4.0.exe` (installer), with a `dist\Last Line-1.4.0-win.zip` no-install archive alongside it. Send either to other Windows users; they do not need Node.js or Electron installed.
 
 The executable is unsigned, so Windows SmartScreen may display a warning when it is first opened.
 
@@ -49,7 +49,22 @@ The executable is unsigned, so Windows SmartScreen may display a warning when it
 - Space: fire with auto-aim
 - P or Escape: pause/resume; the pause menu provides Armory access
 - M: mute or unmute the sound effects (synthesized weapon fire, laser zaps, and enemy takedown impacts)
-- The battlefield sits under a galaxy sky: colored nebulae, a milky-way dust band, and twinkling stars, with the gun always viewed from above (its detailed side stays facing up no matter where it aims)
+- E: cycle Fire, Ice, and Lightning elemental infusions at any time
+- The battlefield uses a shaded NASA/ESA/CSA/STScI Webb image of the Carina Nebula, with the gun always viewed from above (its detailed side stays facing up no matter where it aims)
+
+## Elemental infusions
+
+Every weapon can be infused with one element at a time. Choose an element in the Armory's **Elements** tab or press **E** while playing.
+
+- **Fire:** direct hits ignite enemies for 3 seconds, burning for 20% of hit damage each second.
+- **Ice:** direct hits deal 15% bonus damage and slow enemy movement by 35% for 2.5 seconds.
+- **Lightning:** direct hits deal 10% bonus damage and arc 45% damage to up to two nearby enemies. The continuous laser arcs at a controlled rate instead of chaining every frame.
+
+Elemental bullets, laser beams, burning enemies, cryo slowdown, and lightning arcs are color-coded. Burn damage can finish enemies and still awards the normal gold and XP.
+
+## Space backdrop
+
+The background is Webb's “Cosmic Cliffs” view of the Carina Nebula, credited to NASA, ESA, CSA, and STScI. The image is bundled locally so the browser, PWA, and Windows versions keep working offline. Image source: [NASA Image and Video Library](https://images.nasa.gov/details/carina_nebula).
 - Start next wave: use the button beside the Wave number after clearing a wave
 - Base stats: the full-width console at the bottom of the screen shows weapon damage, fire rate, critical stats, projectile upgrades, and base defenses, updating immediately when upgrades are purchased
 

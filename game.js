@@ -31,7 +31,11 @@ const weaponGrid = document.querySelector('#weapon-grid');
 const currentWeaponText = document.querySelector('#current-weapon');
 const footerWeaponText = document.querySelector('#footer-weapon');
 const weaponsPanel = document.querySelector('#weapons-panel');
+const elementsPanel = document.querySelector('#elements-panel');
 const skillsPanel = document.querySelector('#skills-panel');
+const elementGrid = document.querySelector('#element-grid');
+const currentElementText = document.querySelector('#current-element');
+const footerElementText = document.querySelector('#footer-element');
 const armoryTabs = [...document.querySelectorAll('[data-armory-tab]')];
 const statsElements = {
   weapon: document.querySelector('#stats-weapon'),
@@ -39,6 +43,7 @@ const statsElements = {
   fireRate: document.querySelector('#stats-fire-rate'),
   critChance: document.querySelector('#stats-crit-chance'),
   critAmount: document.querySelector('#stats-crit-amount'),
+  element: document.querySelector('#stats-element'),
   splitShot: document.querySelector('#stats-split-shot'),
   bounce: document.querySelector('#stats-bounce'),
   bounceRange: document.querySelector('#stats-bounce-range'),
@@ -252,16 +257,63 @@ const weaponMuzzleDistances = {
   sniper: 75,
   laser: 62
 };
+const elementDefinitions = [
+  {
+    id: 'fire',
+    name: 'Fire',
+    icon: '▲',
+    color: '#ff7a45',
+    rgb: '255, 122, 69',
+    core: '#fff2cf',
+    tag: 'Damage over time',
+    stat: 'Burn',
+    description: 'Ignites enemies for 3 seconds, burning for 20% of hit damage each second.'
+  },
+  {
+    id: 'ice',
+    name: 'Ice',
+    icon: '❄',
+    color: '#7de7ff',
+    rgb: '125, 231, 255',
+    core: '#efffff',
+    tag: 'Control + damage',
+    stat: 'Cryo slow',
+    description: 'Deals +15% hit damage and slows enemy movement by 35% for 2.5 seconds.'
+  },
+  {
+    id: 'lightning',
+    name: 'Lightning',
+    icon: 'ϟ',
+    color: '#c39aff',
+    rgb: '195, 154, 255',
+    core: '#f3e9ff',
+    tag: 'Chain damage',
+    stat: 'Chain',
+    description: 'Deals +10% hit damage and arcs 45% damage to two nearby enemies.'
+  }
+];
 const weaponNodes = new Map();
+const elementNodes = new Map();
 const unlockedWeapons = new Set(['rifle']);
 
 let currentWeapon = 'rifle';
+let currentElement = 'fire';
+let lightningArcs = [];
+let lightningArcCooldown = 0;
 let nextEnemyId = 1;
 let laserBeam = null;
 let width = 900;
 let height = 560;
+let pixelRatio = 1;
 let stars = [];
 let galaxyLayer = null;
+const spaceBackdrop = new Image();
+let spaceBackdropReady = false;
+spaceBackdrop.addEventListener('load', () => {
+  spaceBackdropReady = true;
+  galaxyLayer = null;
+});
+spaceBackdrop.src = 'space-background.jpg';
 let state = 'menu';
 let wave = 1;
 let credits = 0;
@@ -290,7 +342,7 @@ const aim = { x: width / 2, y: 100 };
 
 function resizeCanvas() {
   const rectangle = canvas.getBoundingClientRect();
-  const pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+  pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
   width = rectangle.width;
   height = rectangle.height;
   canvas.width = Math.round(width * pixelRatio);
@@ -306,6 +358,19 @@ function resizeCanvas() {
 
 function equippedWeapon() {
   return weaponDefinitions.find((weapon) => weapon.id === currentWeapon);
+}
+
+function elementDefinition(elementId) {
+  return elementDefinitions.find((element) => element.id === elementId) || null;
+}
+
+function activeElement() {
+  return elementDefinition(currentElement);
+}
+
+function hexToRgba(hex, alpha) {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${value >> 16}, ${(value >> 8) & 255}, ${value & 255}, ${alpha})`;
 }
 
 function xpRequired(level = gunLevel) {
@@ -404,6 +469,8 @@ function updateStatsWindow() {
   const splitRank = splitShotRank();
   statsElements.weapon.textContent = equippedWeapon().name;
   statsElements.damage.textContent = laserEquipped ? `${formatStatValue(laserDamagePerSecond())}/s` : formatStatValue(bulletDamage());
+  statsElements.element.textContent = `${activeElement().name} · ${activeElement().stat}`;
+  statsElements.element.style.color = activeElement().color;
   statsElements.fireRate.textContent = laserEquipped ? 'Continuous' : `${formatStatValue(fireRate())}/s`;
   statsElements.critChance.textContent = `${formatStatValue(criticalChance() * 100)}%`;
   statsElements.critAmount.textContent = `${formatStatValue(criticalDamageMultiplier() * 100)}%`;
@@ -429,6 +496,8 @@ function updateHUD() {
   xpText.textContent = gunLevel >= MAX_GUN_LEVEL ? 'MAX LEVEL' : `${Math.floor(gunXP)} / ${xpRequired()} XP`;
   xpFill.style.width = gunLevel >= MAX_GUN_LEVEL ? '100%' : `${Math.min(100, gunXP / xpRequired() * 100)}%`;
   footerWeaponText.textContent = `${equippedWeapon().name} · Lv. ${gunLevel}`;
+  footerElementText.textContent = activeElement().name;
+  footerElementText.style.color = activeElement().color;
   healthText.textContent = `${Math.ceil(baseHealth)} / ${maxBaseHealth()}`;
   healthFill.style.width = `${baseHealth / maxBaseHealth() * 100}%`;
   healthFill.style.background = baseHealth <= 30 ? '#ff6b6b' : '#58d68d';
@@ -453,6 +522,9 @@ function startGame() {
   bossSpawned = false;
   baseHealth = BASE_HEALTH;
   currentWeapon = 'rifle';
+  currentElement = 'fire';
+  lightningArcs = [];
+  lightningArcCooldown = 0;
   unlockedWeapons.clear();
   unlockedWeapons.add('rifle');
   nextEnemyId = 1;
@@ -468,6 +540,7 @@ function startGame() {
   firing = false;
   spaceFiring = false;
   screenShake = 0;
+  updateElementUI();
   hideOverlays();
   startWave(1);
   canvas.focus({ preventScroll: true });
@@ -482,6 +555,8 @@ function startWave(number) {
   gunRecoil = 0;
   laserBeam = null;
   enemyProjectiles = [];
+  lightningArcs = [];
+  lightningArcCooldown = 0;
   state = 'playing';
   hideOverlays();
   pauseButton.disabled = false;
@@ -519,7 +594,11 @@ function createEnemy(type, x = 28 + Math.random() * Math.max(1, width - 56), y =
     abilityCooldown: 1.2,
     attackRange: 230,
     healPulse: 0,
-    healTargetId: null
+    healTargetId: null,
+    burnTime: 0,
+    burnDamage: 0,
+    slowTime: 0,
+    shockTime: 0
   };
 
   if (type === 'fast') {
@@ -690,6 +769,7 @@ function shoot() {
       splashDamageMultiplier: (weapon.splash > 0 ? 0.65 : 0) + explosiveRoundsDamage(),
       hitEnemyIds: [],
       kind: weapon.id,
+      element: currentElement,
       splitCount: singleShotActive ? 0 : splitRank,
       splitDistance: 120
     });
@@ -698,7 +778,8 @@ function shoot() {
   fireCooldown = 1 / fireRate();
   gunRecoil = 1;
   gameAudio.playShot(currentWeapon);
-  if (!twinBarrelsActive) addParticles(muzzleX, muzzleY, '#ffd166', Math.min(6, projectileCount + 2), 45);
+  const muzzleColor = activeElement().color;
+  if (!twinBarrelsActive) addParticles(muzzleX, muzzleY, muzzleColor, Math.min(6, projectileCount + 2), 45);
 }
 
 function splitBulletIfReady(index) {
@@ -865,23 +946,89 @@ function updateEnemyProjectiles(deltaTime) {
   }
 }
 
-function damageEnemyAtIndex(index, damage, hitX, hitY) {
+function defeatEnemy(index, enemy) {
+  if (!enemy || !enemies[index] || enemies[index].id !== enemy.id) return;
+
+  enemies.splice(index, 1);
+  credits += enemy.reward;
+  kills += 1;
+  gainExperience(enemy.experience);
+  addParticles(enemy.x, enemy.y, enemy.color, 10, 115);
+  gameAudio.playDeath(enemy);
+  if (enemy.type === 'splitter') pendingSplits.push(enemy);
+}
+
+function triggerLightningChains(sourceEnemy, hitDamage) {
+  const targets = enemies
+    .filter((candidate) => candidate.id !== sourceEnemy.id && candidate.health > 0)
+    .map((candidate) => ({
+      enemy: candidate,
+      distance: Math.hypot(candidate.x - sourceEnemy.x, candidate.y - sourceEnemy.y)
+    }))
+    .filter((target) => target.distance <= 175)
+    .sort((first, second) => first.distance - second.distance)
+    .slice(0, 2);
+
+  let fromX = sourceEnemy.x;
+  let fromY = sourceEnemy.y;
+  for (const target of targets) {
+    const targetX = target.enemy.x;
+    const targetY = target.enemy.y;
+    lightningArcs.push({ x1: fromX, y1: fromY, x2: targetX, y2: targetY, life: 0.18, maxLife: 0.18 });
+    const targetIndex = enemies.findIndex((candidate) => candidate.id === target.enemy.id);
+    if (targetIndex >= 0) {
+      damageEnemyAtIndex(targetIndex, hitDamage * 0.45, targetX, targetY, { element: null, source: 'chain' });
+    }
+    fromX = targetX;
+    fromY = targetY;
+  }
+}
+
+function applyElementalHit(enemy, hitDamage, hitX, hitY, elementId, source) {
+  const element = elementDefinition(elementId);
+  if (!element) return;
+
+  if (elementId === 'fire') {
+    const burnDamage = (source === 'laser' ? laserDamagePerSecond() : hitDamage) * 0.2;
+    enemy.burnTime = Math.max(enemy.burnTime, 3);
+    enemy.burnDamage = Math.max(enemy.burnDamage, burnDamage);
+    if (source !== 'laser' || Math.random() < 0.2) {
+      addParticles(hitX, hitY, Math.random() > 0.5 ? '#ff7a45' : '#ffd166', 3, 55);
+    }
+  } else if (elementId === 'ice') {
+    enemy.slowTime = Math.max(enemy.slowTime, 2.5);
+    addParticles(hitX, hitY, '#7de7ff', 3, 50);
+  } else if (elementId === 'lightning') {
+    enemy.shockTime = 0.2;
+    if (source === 'laser') {
+      if (lightningArcCooldown > 0) return;
+      lightningArcCooldown = 0.32;
+    }
+    const chainBaseDamage = source === 'laser' ? laserDamagePerSecond() : hitDamage;
+    triggerLightningChains(enemy, chainBaseDamage);
+  }
+}
+
+function damageEnemyAtIndex(index, damage, hitX, hitY, options = {}) {
   const enemy = enemies[index];
   if (!enemy) return;
+
+  const elementId = options.element === undefined ? currentElement : options.element;
+  const source = options.source || 'projectile';
+  if (elementId === 'ice') damage *= 1.15;
+  if (elementId === 'lightning') damage *= 1.1;
 
   const shieldProvider = shieldProviderFor(enemy);
   const appliedDamage = shieldProvider ? damage * 0.45 : damage;
   enemy.health -= appliedDamage;
-  addParticles(hitX, hitY, shieldProvider ? '#8dc9ff' : enemy.color, 4, 65);
+  const hitColor = shieldProvider ? '#8dc9ff' : elementDefinition(elementId)?.color || enemy.color;
+  addParticles(hitX, hitY, hitColor, 4, 65);
+
+  if (elementId) applyElementalHit(enemy, appliedDamage, hitX, hitY, elementId, source);
 
   if (enemy.health <= 0) {
-    enemies.splice(index, 1);
-    credits += enemy.reward;
-    kills += 1;
-    gainExperience(enemy.experience);
-    addParticles(enemy.x, enemy.y, enemy.color, 10, 115);
-    gameAudio.playDeath(enemy);
-    if (enemy.type === 'splitter') pendingSplits.push(enemy);
+    const currentIndex = enemies.findIndex((candidate) => candidate.id === enemy.id);
+    defeatEnemy(currentIndex, enemy);
   }
 }
 
@@ -964,7 +1111,7 @@ function updateLaser(deltaTime) {
       if (targetIndex < 0) continue;
       const hitX = beam.startX + beam.directionX * hit.hitDistance;
       const hitY = beam.startY + beam.directionY * hit.hitDistance;
-      damageEnemyAtIndex(targetIndex, beamDamage * 0.8 ** hitIndex, hitX, hitY);
+      damageEnemyAtIndex(targetIndex, beamDamage * 0.8 ** hitIndex, hitX, hitY, { element: currentElement, source: 'laser' });
     }
   }
 }
@@ -1047,8 +1194,30 @@ function buildWeaponCards() {
   }
 }
 
+function buildElementCards() {
+  for (const element of elementDefinitions) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'element-card';
+    button.dataset.element = element.id;
+    button.style.setProperty('--element-color', element.color);
+    button.style.setProperty('--element-rgb', element.rgb);
+    button.innerHTML = `
+      <span class="element-icon" aria-hidden="true">${element.icon}</span>
+      <strong>${element.name}</strong>
+      <span class="element-tag">${element.tag}</span>
+      <span class="element-description">${element.description}</span>
+      <span class="element-action">Attune</span>
+    `;
+    button.addEventListener('click', () => selectElement(element.id));
+    elementNodes.set(element.id, button);
+    elementGrid.appendChild(button);
+  }
+}
+
 function setArmoryTab(tab) {
   weaponsPanel.hidden = tab !== 'weapons';
+  elementsPanel.hidden = tab !== 'elements';
   skillsPanel.hidden = tab !== 'skills';
   for (const button of armoryTabs) {
     const active = button.dataset.armoryTab === tab;
@@ -1075,6 +1244,34 @@ function updateWeaponUI() {
       ? 'Equipped'
       : unlocked ? 'Equip' : levelLocked ? `Requires gun level ${weapon.requiredLevel}` : `Unlock · ${weapon.cost} gold`;
   }
+}
+
+function updateElementUI() {
+  currentElementText.textContent = activeElement().name;
+
+  for (const element of elementDefinitions) {
+    const button = elementNodes.get(element.id);
+    const selected = currentElement === element.id;
+    button.classList.toggle('is-selected', selected);
+    button.setAttribute('aria-pressed', String(selected));
+    button.querySelector('.element-action').textContent = selected ? 'Attuned' : 'Attune';
+  }
+}
+
+function selectElement(elementId, viaKeyboard = false) {
+  if (!isArmoryOpen() && !viaKeyboard) return;
+  const element = elementDefinition(elementId);
+  if (!element) return;
+
+  currentElement = element.id;
+  updateHUD();
+  updateElementUI();
+  if (isArmoryOpen()) upgradeMessage.textContent = `${element.name} infusion equipped. ${element.description}`;
+}
+
+function cycleElement() {
+  const currentIndex = elementDefinitions.findIndex((element) => element.id === currentElement);
+  selectElement(elementDefinitions[(currentIndex + 1) % elementDefinitions.length].id, true);
 }
 
 function selectWeapon(weaponId) {
@@ -1142,6 +1339,7 @@ function skillPathLock(skill) {
 
 function updateUpgradeUI() {
   updateWeaponUI();
+  updateElementUI();
   upgradeCredits.textContent = credits;
   repairCostText.textContent = baseHealth >= maxBaseHealth() ? 'Base at full health' : '20 gold';
   repairButton.disabled = baseHealth >= maxBaseHealth() || credits < 20;
@@ -1221,6 +1419,7 @@ function update(deltaTime) {
   );
 
   fireCooldown = Math.max(0, fireCooldown - deltaTime);
+  lightningArcCooldown = Math.max(0, lightningArcCooldown - deltaTime);
   spawnTimer -= deltaTime;
 
   if (spawnRemaining > 0 && spawnTimer <= 0) {
@@ -1257,7 +1456,23 @@ function update(deltaTime) {
     const targetX = width / 2;
     const targetY = height - 28;
     const distance = Math.hypot(targetX - enemy.x, targetY - enemy.y);
-    const step = enemy.speed * deltaTime;
+    const step = enemy.speed * (enemy.slowTime > 0 ? 0.65 : 1) * deltaTime;
+
+    enemy.slowTime = Math.max(0, enemy.slowTime - deltaTime);
+    enemy.shockTime = Math.max(0, enemy.shockTime - deltaTime);
+    if (enemy.burnTime > 0) {
+      enemy.burnTime = Math.max(0, enemy.burnTime - deltaTime);
+      enemy.health -= enemy.burnDamage * deltaTime;
+      if (Math.random() < deltaTime * 14) {
+        addParticles(enemy.x + (Math.random() - 0.5) * enemy.radius, enemy.y, Math.random() > 0.5 ? '#ff7a45' : '#ffd166', 1, 35);
+      }
+      if (enemy.health <= 0) {
+        defeatEnemy(index, enemy);
+        continue;
+      }
+    } else {
+      enemy.burnDamage = 0;
+    }
 
     if (enemy.type === 'healer') updateHealer(enemy, deltaTime);
 
@@ -1300,7 +1515,7 @@ function update(deltaTime) {
       if (distanceSquared <= (bullet.radius + enemy.radius) ** 2) {
         const damage = projectileDamage(bullet) * (bullet.bounceCount > 0 ? BOUNCE_DAMAGE_MULTIPLIER : 1);
         bullet.hitEnemyIds.push(enemy.id);
-        damageEnemyAtIndex(enemyIndex, damage, bullet.x, bullet.y);
+        damageEnemyAtIndex(enemyIndex, damage, bullet.x, bullet.y, { element: bullet.element, source: 'projectile' });
 
         if (bullet.splash > 0) {
           addParticles(bullet.x, bullet.y, '#ffb454', 18, 170);
@@ -1308,7 +1523,7 @@ function update(deltaTime) {
             const splashEnemy = enemies[splashIndex];
             const splashDistance = Math.hypot(splashEnemy.x - enemy.x, splashEnemy.y - enemy.y);
             if (splashEnemy.id !== enemy.id && splashDistance <= bullet.splash + splashEnemy.radius) {
-              damageEnemyAtIndex(splashIndex, damage * bullet.splashDamageMultiplier, splashEnemy.x, splashEnemy.y);
+              damageEnemyAtIndex(splashIndex, damage * bullet.splashDamageMultiplier, splashEnemy.x, splashEnemy.y, { element: null, source: 'splash' });
             }
           }
         }
@@ -1338,6 +1553,11 @@ function update(deltaTime) {
     if (particle.life <= 0) particles.splice(index, 1);
   }
 
+  for (let index = lightningArcs.length - 1; index >= 0; index -= 1) {
+    lightningArcs[index].life -= deltaTime;
+    if (lightningArcs[index].life <= 0) lightningArcs.splice(index, 1);
+  }
+
   gunRecoil = Math.max(0, gunRecoil - deltaTime * 10);
   screenShake = Math.max(0, screenShake - deltaTime * 30);
   levelUpTimer = Math.max(0, levelUpTimer - deltaTime);
@@ -1365,9 +1585,9 @@ function buildStarfield() {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
-  const count = Math.max(75, Math.round(width * height / 6500));
-  // Roughly half the stars sit denser inside the galactic band for a
-  // milky-way stripe of light; the rest scatter across open space.
+  const count = Math.max(40, Math.round(width * height / 15000));
+  // A sparse top layer of pinpoint stars sits over the photographic backdrop.
+  // Most light comes from the NASA image itself, not the old painted nebula.
   const band = galaxyBand();
   const inBand = () => {
     const along = random();
@@ -1383,31 +1603,63 @@ function buildStarfield() {
     const band = random() > 0.55;
     const spot = band ? inBand() : { x: random() * width, y: random() * Math.max(1, height - 58) };
     const palette = band
-      ? ['#ffffff', '#9fd9ff', '#ffd9a0', '#d9b3ff', '#9dfff1', '#ffb3d9']
-      : ['#ffffff', '#ffffff', '#9fd9ff', '#ffd9a0'];
+      ? ['#ffffff', '#ffffff', '#c5dcff', '#ffe0b0']
+      : ['#ffffff', '#ffffff', '#d6e6ff', '#ffe6c7'];
     return {
       x: spot.x,
       y: spot.y,
-      radius: band ? 0.35 + random() * 1.05 : 0.45 + random() * 1.35,
+      radius: band ? 0.25 + random() * 0.7 : 0.35 + random() * 0.85,
       phase: random() * Math.PI * 2,
-      speed: 0.0007 + random() * 0.0018,
+      speed: 0.0005 + random() * 0.0012,
       color: palette[Math.floor(random() * palette.length)],
-      flare: random() > 0.93
+      flare: random() > 0.975
     };
   });
 }
 
 function buildGalaxyLayer() {
   galaxyLayer = document.createElement('canvas');
-  galaxyLayer.width = width;
-  galaxyLayer.height = height;
+  galaxyLayer.width = Math.round(width * pixelRatio);
+  galaxyLayer.height = Math.round(height * pixelRatio);
   const sky = galaxyLayer.getContext('2d');
+  sky.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   let seed = 907211;
   const random = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
     return seed / 4294967296;
   };
 
+  if (spaceBackdropReady) {
+    // NASA/ESA/CSA/STScI's Webb image of the Carina Nebula, cropped like a
+    // camera frame and shaded so enemies and projectiles stay readable.
+    const scale = Math.max(width / spaceBackdrop.naturalWidth, height / spaceBackdrop.naturalHeight);
+    const drawWidth = spaceBackdrop.naturalWidth * scale;
+    const drawHeight = spaceBackdrop.naturalHeight * scale;
+    sky.drawImage(spaceBackdrop, (width - drawWidth) / 2, (height - drawHeight) / 2, drawWidth, drawHeight);
+
+    const shade = sky.createLinearGradient(0, 0, 0, height);
+    shade.addColorStop(0, 'rgba(1, 3, 10, 0.26)');
+    shade.addColorStop(0.55, 'rgba(1, 4, 12, 0.44)');
+    shade.addColorStop(1, 'rgba(1, 3, 10, 0.78)');
+    sky.fillStyle = shade;
+    sky.fillRect(0, 0, width, height);
+
+    const vignette = sky.createRadialGradient(
+      width * 0.5,
+      height * 0.45,
+      Math.min(width, height) * 0.16,
+      width * 0.5,
+      height * 0.45,
+      Math.max(width, height) * 0.72
+    );
+    vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.46)');
+    sky.fillStyle = vignette;
+    sky.fillRect(0, 0, width, height);
+    return;
+  }
+
+  // Procedural deep-space fallback while the local image is loading.
   const deepSpace = sky.createLinearGradient(0, 0, 0, height);
   deepSpace.addColorStop(0, '#08152c');
   deepSpace.addColorStop(0.55, '#040b18');
@@ -1498,15 +1750,17 @@ function buildGalaxyLayer() {
 }
 
 function drawSpaceBackground() {
-  if (!galaxyLayer || galaxyLayer.width !== width || galaxyLayer.height !== height) {
+  const backdropWidth = Math.round(width * pixelRatio);
+  const backdropHeight = Math.round(height * pixelRatio);
+  if (!galaxyLayer || galaxyLayer.width !== backdropWidth || galaxyLayer.height !== backdropHeight) {
     buildGalaxyLayer();
   }
-  context.drawImage(galaxyLayer, 0, 0);
+  context.drawImage(galaxyLayer, 0, 0, width, height);
 
   const time = performance.now();
   for (const star of stars) {
     const twinkle = (Math.sin(time * star.speed + star.phase) + 1) / 2;
-    context.globalAlpha = 0.3 + twinkle * 0.7;
+    context.globalAlpha = 0.22 + twinkle * 0.58;
     context.fillStyle = star.color;
     context.beginPath();
     context.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
@@ -1526,11 +1780,11 @@ function drawSpaceBackground() {
   }
   context.globalAlpha = 1;
 
-  const horizonGlow = context.createLinearGradient(0, height - 95, 0, height);
-  horizonGlow.addColorStop(0, 'rgba(35, 140, 255, 0)');
-  horizonGlow.addColorStop(1, 'rgba(35, 140, 255, 0.08)');
-  context.fillStyle = horizonGlow;
-  context.fillRect(0, height - 95, width, 95);
+  const horizonShade = context.createLinearGradient(0, height - 120, 0, height);
+  horizonShade.addColorStop(0, 'rgba(1, 4, 10, 0)');
+  horizonShade.addColorStop(1, 'rgba(1, 4, 10, 0.48)');
+  context.fillStyle = horizonShade;
+  context.fillRect(0, height - 120, width, 120);
 }
 
 function drawBase() {
@@ -1764,6 +2018,7 @@ function drawSniper() {
 
 function drawLaser() {
   const pulse = (Math.sin(performance.now() * 0.008) + 1) / 2;
+  const element = activeElement();
 
   fillPolygon([[-12, -7], [4, -11], [15, -7], [15, 8], [1, 11], [-12, 5]], '#1e4567');
   fillPolygon([[5, -11], [25, -12], [38, -7], [41, 0], [38, 8], [24, 12], [5, 10]], '#edf6fb');
@@ -1782,17 +2037,17 @@ function drawLaser() {
   fillPolygon([[36, -7], [48, -6], [55, -3], [55, 3], [48, 6], [36, 7]], '#2a6da4');
 
   context.save();
-  context.shadowColor = '#4de5ff';
+  context.shadowColor = element.color;
   context.shadowBlur = 10 + pulse * 8 + (laserBeam ? 8 : 0);
-  fillPolygon([[45, -7], [58, -11], [62, -7], [53, -1], [47, -1]], '#76eaff');
-  fillPolygon([[45, 7], [58, 11], [62, 7], [53, 1], [47, 1]], '#76eaff');
-  context.fillStyle = '#dfffff';
+  fillPolygon([[45, -7], [58, -11], [62, -7], [53, -1], [47, -1]], element.color);
+  fillPolygon([[45, 7], [58, 11], [62, 7], [53, 1], [47, 1]], element.color);
+  context.fillStyle = element.core;
   context.fillRect(51, -2, 11, 4);
 
   const coreGradient = context.createRadialGradient(23, 0, 1, 23, 0, 8);
   coreGradient.addColorStop(0, '#ffffff');
-  coreGradient.addColorStop(0.35, '#8fffff');
-  coreGradient.addColorStop(0.7, '#36cdea');
+  coreGradient.addColorStop(0.35, element.core);
+  coreGradient.addColorStop(0.7, element.color);
   coreGradient.addColorStop(1, '#25647c');
   context.fillStyle = coreGradient;
   context.beginPath();
@@ -1800,7 +2055,7 @@ function drawLaser() {
   context.fill();
   context.restore();
 
-  context.strokeStyle = '#b9f8ff';
+  context.strokeStyle = element.core;
   context.lineWidth = 1.5;
   context.beginPath();
   context.arc(23, 0, 9, -Math.PI * 0.75, Math.PI * 0.75);
@@ -1994,6 +2249,92 @@ function drawEnemy(enemy) {
     context.fillText(enemy.name.toUpperCase(), 0, -radius - 15);
   }
 
+  const effectTime = performance.now() * 0.006;
+  if (enemy.burnTime > 0) {
+    context.save();
+    context.globalCompositeOperation = 'lighter';
+    context.globalAlpha = 0.62;
+    context.strokeStyle = '#ff7a45';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(0, 0, radius + 4 + Math.sin(effectTime + enemy.id) * 1.5, 0, Math.PI * 2);
+    context.stroke();
+    for (let index = 0; index < 3; index += 1) {
+      const angle = effectTime * (1.2 + index * 0.13) + index * Math.PI * 2 / 3;
+      context.fillStyle = index === 1 ? '#ffd166' : '#ff7a45';
+      context.beginPath();
+      context.arc(Math.cos(angle) * radius * 0.72, Math.sin(angle) * radius * 0.72, 2.4 + index * 0.45, 0, Math.PI * 2);
+      context.fill();
+    }
+    context.restore();
+  }
+
+  if (enemy.slowTime > 0) {
+    context.save();
+    context.fillStyle = 'rgba(125, 231, 255, 0.16)';
+    context.beginPath();
+    context.arc(0, 0, radius + 1, 0, Math.PI * 2);
+    context.fill();
+    context.strokeStyle = 'rgba(190, 247, 255, 0.82)';
+    context.lineWidth = 1.5;
+    for (let index = 0; index < 6; index += 1) {
+      const angle = index * Math.PI / 3 + effectTime * 0.12;
+      context.beginPath();
+      context.moveTo(Math.cos(angle) * (radius + 2), Math.sin(angle) * (radius + 2));
+      context.lineTo(Math.cos(angle) * (radius + 7), Math.sin(angle) * (radius + 7));
+      context.stroke();
+    }
+    context.restore();
+  }
+
+  if (enemy.shockTime > 0) {
+    context.save();
+    context.globalCompositeOperation = 'lighter';
+    context.globalAlpha = Math.min(1, enemy.shockTime * 6);
+    context.strokeStyle = '#d8bdff';
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(0, 0, radius + 7, effectTime, effectTime + Math.PI * 1.25);
+    context.stroke();
+    context.restore();
+  }
+
+  context.restore();
+}
+
+function drawLightningArcs() {
+  if (lightningArcs.length === 0) return;
+
+  context.save();
+  context.globalCompositeOperation = 'lighter';
+  context.lineJoin = 'round';
+  for (const arc of lightningArcs) {
+    const dx = arc.x2 - arc.x1;
+    const dy = arc.y2 - arc.y1;
+    const length = Math.max(1, Math.hypot(dx, dy));
+    const normalX = -dy / length;
+    const normalY = dx / length;
+    const segments = 8;
+
+    context.globalAlpha = Math.max(0, arc.life / arc.maxLife);
+    context.shadowColor = '#c39aff';
+    context.shadowBlur = 12;
+    context.beginPath();
+    for (let index = 0; index <= segments; index += 1) {
+      const amount = index / segments;
+      const jitter = index === 0 || index === segments ? 0 : (Math.random() - 0.5) * Math.min(24, length * 0.2);
+      const x = arc.x1 + dx * amount + normalX * jitter;
+      const y = arc.y1 + dy * amount + normalY * jitter;
+      if (index === 0) context.moveTo(x, y);
+      else context.lineTo(x, y);
+    }
+    context.strokeStyle = '#c39aff';
+    context.lineWidth = 4;
+    context.stroke();
+    context.strokeStyle = '#f3e9ff';
+    context.lineWidth = 1.3;
+    context.stroke();
+  }
   context.restore();
 }
 
@@ -2016,23 +2357,24 @@ function render() {
   context.globalAlpha = 1;
 
   if (laserBeam) {
+    const element = activeElement();
     context.save();
-    context.shadowColor = '#43ddff';
+    context.shadowColor = element.color;
     context.shadowBlur = 14;
     for (const beam of laserBeam.beams) {
-      context.strokeStyle = 'rgba(67, 221, 255, 0.28)';
+      context.strokeStyle = hexToRgba(element.color, 0.28);
       context.lineWidth = 12;
       context.beginPath();
       context.moveTo(beam.startX, beam.startY);
       context.lineTo(beam.endX, beam.endY);
       context.stroke();
-      context.strokeStyle = '#43ddff';
+      context.strokeStyle = element.color;
       context.lineWidth = 5;
       context.stroke();
-      context.strokeStyle = '#e8ffff';
+      context.strokeStyle = element.core;
       context.lineWidth = 1.5;
       context.stroke();
-      context.fillStyle = '#e8ffff';
+      context.fillStyle = element.core;
       context.beginPath();
       context.arc(beam.endX, beam.endY, 5, 0, Math.PI * 2);
       context.fill();
@@ -2041,19 +2383,27 @@ function render() {
   }
 
   for (const bullet of bullets) {
-    context.strokeStyle = bullet.critical ? '#ff8ef2' : bullet.kind === 'cannon' ? '#ffb454' : bullet.kind === 'sniper' ? '#d9ffe5' : '#ffd166';
+    const element = elementDefinition(bullet.element);
+    const fallbackColor = bullet.kind === 'cannon' ? '#ffb454' : bullet.kind === 'sniper' ? '#d9ffe5' : '#ffd166';
+    context.save();
+    if (element) {
+      context.shadowColor = element.color;
+      context.shadowBlur = 10;
+    }
+    context.strokeStyle = bullet.critical ? '#ff8ef2' : element ? element.color : fallbackColor;
     context.lineWidth = bullet.kind === 'cannon' ? 6 : bullet.kind === 'sniper' ? 2 : 3;
     context.beginPath();
     context.moveTo(bullet.x, bullet.y);
     context.lineTo(bullet.x - bullet.vx * 0.012, bullet.y - bullet.vy * 0.012);
     context.stroke();
 
-    if (bullet.kind === 'cannon') {
-      context.fillStyle = '#ffb454';
+    if (bullet.kind === 'cannon' || element) {
+      context.fillStyle = element ? element.core : '#ffb454';
       context.beginPath();
-      context.arc(bullet.x, bullet.y, bullet.radius, 0, Math.PI * 2);
+      context.arc(bullet.x, bullet.y, bullet.kind === 'cannon' ? bullet.radius : Math.max(2, bullet.radius * 0.65), 0, Math.PI * 2);
       context.fill();
     }
+    context.restore();
   }
 
   for (const projectile of enemyProjectiles) {
@@ -2081,6 +2431,7 @@ function render() {
     }
   }
 
+  drawLightningArcs();
   drawPlayer();
 
   if (state === 'playing') {
@@ -2177,6 +2528,10 @@ window.addEventListener('keydown', (event) => {
   if (event.code === 'KeyM' && !event.repeat) {
     gameAudio.toggleMute();
   }
+
+  if (event.code === 'KeyE' && !event.repeat) {
+    cycleElement();
+  }
 });
 
 window.addEventListener('keyup', (event) => {
@@ -2201,9 +2556,11 @@ function gameLoop(timestamp) {
 }
 
 buildWeaponCards();
+buildElementCards();
 buildSkillTrees();
 setArmoryTab('weapons');
 updateWeaponUI();
+updateElementUI();
 new ResizeObserver(resizeCanvas).observe(canvas);
 resizeCanvas();
 updateHUD();
