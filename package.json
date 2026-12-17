@@ -1,16 +1,19 @@
 {
-  "name": "last-line-base-defense",
-  "version": "1.4.0",
-  "description": "A standalone base-defense game with gun and base skill trees.",
+  "name": "planetary-gun-defence",
+  "version": "1.5.0",
+  "description": "Planetary Gun Defence: a base-defence game with gun and base skill trees.",
   "main": "main.cjs",
   "private": true,
   "scripts": {
     "start": "electron .",
+    "web": "node server.cjs",
+    "test:syntax": "node --check game.js && node --check main.cjs && node --check server.cjs && node --check sw.js",
     "dist": "electron-builder --x64"
   },
   "build": {
-    "appId": "com.lastline.basedefense",
-    "productName": "Last Line",
+    "appId": "com.planetarygundefence.game",
+    "productName": "Planetary Gun Defence",
+    "artifactName": "Planetary-Gun-Defence-${version}-win.${ext}",
     "directories": {
       "output": "dist"
     },
@@ -33,12 +36,12 @@
       "icon": "icon.png"
     },
     "portable": {
-      "artifactName": "Last-Line-${version}-portable.${ext}"
+      "artifactName": "Planetary-Gun-Defence-${version}-portable.${ext}"
     },
     "nsis": {
       "oneClick": true,
       "perMachine": false,
-      "artifactName": "Last-Line-Setup-${version}.${ext}",
+      "artifactName": "Planetary-Gun-Defence-Setup-${version}.${ext}",
       "deleteAppDataOnUninstall": true,
       "runAfterFinish": true
     }
@@ -46,5 +49,29 @@
   "devDependencies": {
     "electron": "^45.2.3",
     "electron-builder": "^26.18.0"
+  },
+  "overrides": {
+    "@electron/asar": {
+      "glob": {
+        ".": "^14.0.9",
+        "minimatch": "^11.0.13"
+      }
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.13",
+      "semver": "^7.8.6",
+      "tar": "^8.1.9"
+    },
+    "app-builder-lib": {
+      "minimatch": "^11.0.13",
+      "semver": "^7.8.6",
+      "tar": "^8.1.9"
+    },
+    "rimraf": {
+      "glob": {
+        ".": "^14.0.9",
+        "minimatch": "^11.0.13"
+      }
+    }
   }
 }

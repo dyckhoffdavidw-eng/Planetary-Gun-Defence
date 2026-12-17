@@ -67,6 +67,7 @@ const BASE_CRIT_DAMAGE_MULTIPLIER = 1.5;
 const CRIT_DAMAGE_PER_RANK = 0.25;
 const EXPLOSIVE_ROUNDS_RADIUS = 50;
 const EXPLOSIVE_DAMAGE_PER_RANK = 0.1;
+const ELEMENT_UNLOCK_COST = 10000;
 const SKILL_RANKS_PER_BRANCH = 10;
 const skillRankNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
@@ -267,6 +268,7 @@ const elementDefinitions = [
     core: '#fff2cf',
     tag: 'Damage over time',
     stat: 'Burn',
+    cost: ELEMENT_UNLOCK_COST,
     description: 'Ignites enemies for 3 seconds, burning for 20% of hit damage each second.'
   },
   {
@@ -278,6 +280,7 @@ const elementDefinitions = [
     core: '#efffff',
     tag: 'Control + damage',
     stat: 'Cryo slow',
+    cost: ELEMENT_UNLOCK_COST,
     description: 'Deals +15% hit damage and slows enemy movement by 35% for 2.5 seconds.'
   },
   {
@@ -289,15 +292,29 @@ const elementDefinitions = [
     core: '#f3e9ff',
     tag: 'Chain damage',
     stat: 'Chain',
-    description: 'Deals +10% hit damage and arcs 45% damage to two nearby enemies.'
+    cost: ELEMENT_UNLOCK_COST,
+    description: 'Deals +10% hit damage and arcs 45% damage to two nearby enemies. Locks Bounce Shot while attuned.'
   }
 ];
+const NO_ELEMENT = {
+  id: 'none',
+  name: 'None',
+  icon: '○',
+  color: '#a0aaa3',
+  rgb: '160, 170, 163',
+  core: '#edf5ef',
+  tag: 'No infusion',
+  stat: 'None',
+  cost: 0,
+  description: 'No elemental infusion equipped.'
+};
 const weaponNodes = new Map();
 const elementNodes = new Map();
 const unlockedWeapons = new Set(['rifle']);
+const unlockedElements = new Set();
 
 let currentWeapon = 'rifle';
-let currentElement = 'fire';
+let currentElement = 'none';
 let lightningArcs = [];
 let lightningArcCooldown = 0;
 let nextEnemyId = 1;
@@ -365,7 +382,15 @@ function elementDefinition(elementId) {
 }
 
 function activeElement() {
-  return elementDefinition(currentElement);
+  return elementDefinition(currentElement) || NO_ELEMENT;
+}
+
+function hasElement(elementId) {
+  return unlockedElements.has(elementId);
+}
+
+function effectiveBounceRank() {
+  return currentElement === 'lightning' ? 0 : skillLevels.bounce;
 }
 
 function hexToRgba(hex, alpha) {
@@ -475,7 +500,9 @@ function updateStatsWindow() {
   statsElements.critChance.textContent = `${formatStatValue(criticalChance() * 100)}%`;
   statsElements.critAmount.textContent = `${formatStatValue(criticalDamageMultiplier() * 100)}%`;
   statsElements.splitShot.textContent = currentWeapon === 'machinegun' ? `Locked · Rank ${skillLevels.multishot}` : `Rank ${splitRank} · ${1 + splitRank} shot${splitRank > 0 ? 's' : ''}`;
-  statsElements.bounce.textContent = `Rank ${skillLevels.bounce} · 60% damage`;
+  statsElements.bounce.textContent = currentElement === 'lightning'
+    ? `Locked · Rank ${skillLevels.bounce}`
+    : `Rank ${effectiveBounceRank()} · 60% damage`;
   statsElements.bounceRange.textContent = `${BASE_BOUNCE_RANGE + skillLevels.bounceRange * BOUNCE_RANGE_PER_RANK} px`;
   statsElements.explosive.textContent = skillLevels.explosiveRounds > 0 ? `${EXPLOSIVE_ROUNDS_RADIUS} px · ${formatStatValue(explosiveRoundsDamage() * 100)}%` : 'Off';
   statsElements.distance.textContent = `${formatStatValue(skillLevels.distance * 0.15)}%/m`;
@@ -522,11 +549,12 @@ function startGame() {
   bossSpawned = false;
   baseHealth = BASE_HEALTH;
   currentWeapon = 'rifle';
-  currentElement = 'fire';
+  currentElement = 'none';
   lightningArcs = [];
   lightningArcCooldown = 0;
   unlockedWeapons.clear();
   unlockedWeapons.add('rifle');
+  unlockedElements.clear();
   nextEnemyId = 1;
   laserBeam = null;
   for (const stat of Object.keys(skillLevels)) skillLevels[stat] = 0;
@@ -761,7 +789,7 @@ function shoot() {
       damage: bulletDamage() * (critical ? criticalDamageMultiplier() : 1),
       critical,
       distanceTraveled: 0,
-      bouncesRemaining: skillLevels.bounce,
+      bouncesRemaining: effectiveBounceRank(),
       bounceRange: BASE_BOUNCE_RANGE + skillLevels.bounceRange * BOUNCE_RANGE_PER_RANK,
       bounceCount: 0,
       hitsRemaining: weapon.pierce,
@@ -1209,7 +1237,7 @@ function buildElementCards() {
       <span class="element-description">${element.description}</span>
       <span class="element-action">Attune</span>
     `;
-    button.addEventListener('click', () => selectElement(element.id));
+    button.addEventListener('click', () => unlockOrSelectElement(element.id));
     elementNodes.set(element.id, button);
     elementGrid.appendChild(button);
   }
@@ -1251,27 +1279,59 @@ function updateElementUI() {
 
   for (const element of elementDefinitions) {
     const button = elementNodes.get(element.id);
+    const unlocked = hasElement(element.id);
     const selected = currentElement === element.id;
+    const unaffordable = !unlocked && credits < element.cost;
+    const costLabel = `${element.cost.toLocaleString('en-US')} gold`;
+
+    button.disabled = selected || unaffordable;
     button.classList.toggle('is-selected', selected);
+    button.classList.toggle('is-unaffordable', unaffordable);
     button.setAttribute('aria-pressed', String(selected));
-    button.querySelector('.element-action').textContent = selected ? 'Attuned' : 'Attune';
+    button.setAttribute('aria-label', `${element.name}. ${selected ? 'Attuned' : unlocked ? 'Unlocked' : `Locked, costs ${costLabel}`}`);
+    button.querySelector('.element-action').textContent = selected
+      ? 'Attuned'
+      : unlocked ? 'Attune' : unaffordable ? `Requires ${costLabel}` : `Unlock · ${costLabel}`;
   }
 }
 
 function selectElement(elementId, viaKeyboard = false) {
   if (!isArmoryOpen() && !viaKeyboard) return;
   const element = elementDefinition(elementId);
-  if (!element) return;
+  if (!element || !hasElement(elementId)) return;
 
   currentElement = element.id;
   updateHUD();
-  updateElementUI();
+  updateUpgradeUI();
   if (isArmoryOpen()) upgradeMessage.textContent = `${element.name} infusion equipped. ${element.description}`;
 }
 
+function unlockOrSelectElement(elementId) {
+  if (!isArmoryOpen()) return;
+  const element = elementDefinition(elementId);
+  if (!element) return;
+
+  let unlockedNow = false;
+  if (!hasElement(elementId)) {
+    if (credits < element.cost) return;
+    credits -= element.cost;
+    unlockedElements.add(elementId);
+    unlockedNow = true;
+  }
+
+  selectElement(elementId);
+  if (unlockedNow) {
+    upgradeMessage.textContent = `${element.name} unlocked and attuned for ${element.cost.toLocaleString('en-US')} gold. ${element.description}`;
+  }
+}
+
 function cycleElement() {
-  const currentIndex = elementDefinitions.findIndex((element) => element.id === currentElement);
-  selectElement(elementDefinitions[(currentIndex + 1) % elementDefinitions.length].id, true);
+  const available = elementDefinitions.filter((element) => hasElement(element.id));
+  if (available.length === 0) return;
+
+  const currentIndex = available.findIndex((element) => element.id === currentElement);
+  const nextIndex = (currentIndex + 1 + available.length) % available.length;
+  selectElement(available[nextIndex].id, true);
 }
 
 function selectWeapon(weaponId) {
@@ -1334,6 +1394,7 @@ function skillPathLock(skill) {
   if (skill.stat === 'multishot' && currentWeapon === 'machinegun') return 'Twin machine gun';
   if (skill.stat === 'multishot' && skillLevels.singleShot > 0) return 'Focused Shot';
   if (skill.stat === 'singleShot' && skillLevels.multishot > 0) return 'Split Shot';
+  if (skill.stat === 'bounce' && currentElement === 'lightning') return 'Lightning infusion';
   return null;
 }
 
