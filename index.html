@@ -4,19 +4,20 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0b120e">
-  <meta name="description" content="Last Line is a base-defense game: hold the line against enemy waves, earn gold and gun XP, and upgrade your weapons and defenses.">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; img-src 'self' data: file:; manifest-src 'self'; connect-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
-  <title>Last Line — Base Defense</title>
+  <meta name="description" content="Planetary Gun Defence is a base-defence game: hold the line against enemy waves, earn gold and gun XP, and upgrade your weapons and defences.">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+  <title>Planetary Gun Defence</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Last Line">
-  <link rel="stylesheet" href="styles.css?v=20261216-elements">
+  <meta name="apple-mobile-web-app-title" content="Planetary Gun Defence">
+  <link rel="stylesheet" href="styles.css?v=20261217-rename">
   <link rel="preload" as="image" href="space-background.jpg">
-  <script src="game.js?v=20261216-elements" defer></script>
+  <script src="game.js?v=20261217-rename" defer></script>
 </head>
 <body>
   <main class="app">
@@ -24,8 +25,8 @@
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">◆</div>
         <div>
-          <h1>Last Line</h1>
-          <p>Base defense</p>
+          <h1>Planetary Gun Defence</h1>
+          <p>Base defence</p>
         </div>
       </div>
       <button class="icon-button" id="install-button" type="button" hidden>Install app</button>
@@ -111,8 +112,8 @@
           </section>
           <section id="elements-panel" hidden>
             <div class="weapon-heading">
-              <span>Infuse every shot with one element. Press E to cycle while defending.</span>
-              <strong>Attuned: <span id="current-element">Fire</span></strong>
+              <span>Unlock each element for 10,000 gold. Press E to cycle owned elements while defending.</span>
+              <strong>Attuned: <span id="current-element">None</span></strong>
             </div>
             <div class="element-grid" id="element-grid"></div>
           </section>
@@ -170,7 +171,7 @@
       <div class="base-stats-heading"><span>Live base stats</span><strong id="stats-weapon">Rifle</strong></div>
       <dl class="base-stats-list">
         <div><dt>Damage</dt><dd id="stats-damage">1</dd></div>
-        <div><dt>Element</dt><dd id="stats-element">Fire · Burn</dd></div>
+        <div><dt>Element</dt><dd id="stats-element">None · None</dd></div>
         <div><dt>Fire rate</dt><dd id="stats-fire-rate">4/s</dd></div>
         <div><dt>Crit chance</dt><dd id="stats-crit-chance">0%</dd></div>
         <div><dt>Crit amount</dt><dd id="stats-crit-amount">150%</dd></div>
@@ -192,8 +193,8 @@
       <span><strong>Pause:</strong> P or Esc</span>
       <span><strong>Mute:</strong> M</span>
       <span><strong>Weapon:</strong> <span id="footer-weapon">Rifle</span></span>
-      <span><strong>Element:</strong> <span id="footer-element">Fire</span> <kbd>E</kbd></span>
-      <span class="image-credit">Backdrop: <a href="https://science.nasa.gov/mission/webb/" target="_blank" rel="noreferrer">NASA / ESA / CSA / STScI</a></span>
+      <span><strong>Element:</strong> <span id="footer-element">None</span> <kbd>E</kbd></span>
+      <span class="image-credit">Backdrop: <a href="https://science.nasa.gov/mission/webb/" target="_blank" rel="noopener noreferrer">NASA / ESA / CSA / STScI</a></span>
     </footer>
   </main>
 </body>

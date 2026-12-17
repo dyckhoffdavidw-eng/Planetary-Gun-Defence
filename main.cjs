@@ -3,7 +3,11 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
-const { app, BrowserWindow, dialog } = require('electron');
+const { pathToFileURL } = require('node:url');
+const { app, BrowserWindow, dialog, shell } = require('electron');
+
+const APP_ENTRY_URL = pathToFileURL(path.join(__dirname, 'index.html')).href;
+const ALLOWED_EXTERNAL_URLS = new Set(['https://science.nasa.gov/mission/webb/']);
 
 let mainWindow = null;
 
@@ -12,11 +16,11 @@ let mainWindow = null;
 function logCrash(kind, error) {
   const message = `${new Date().toISOString()} ${kind}: ${error && error.stack ? error.stack : String(error)}\n`;
   try {
-    fs.appendFileSync(path.join(os.tmpdir(), 'last-line-crash.log'), message);
+    fs.appendFileSync(path.join(os.tmpdir(), 'planetary-gun-defence-crash.log'), message);
   } catch {
     // Nothing more we can do if logging fails.
   }
-  dialog.showErrorBox('Last Line error', message);
+  dialog.showErrorBox('Planetary Gun Defence error', message);
 }
 
 process.on('uncaughtException', (error) => logCrash('uncaughtException', error));
@@ -24,21 +28,39 @@ process.on('unhandledRejection', (reason) => logCrash('unhandledRejection', reas
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1180,
-    height: 900,
+    width: 1357,
+    height: 1035,
     minWidth: 360,
     minHeight: 680,
     show: false,
     backgroundColor: '#080d0a',
-    title: 'Last Line',
+    title: 'Planetary Gun Defence',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: true
+      sandbox: true,
+      webSecurity: true,
+      allowRunningInsecureContent: false,
+      navigateOnDragDrop: false
     }
   });
+
+  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
+    if (ALLOWED_EXTERNAL_URLS.has(url)) {
+      shell.openExternal(url).catch(() => {});
+    }
+    return { action: 'deny' };
+  });
+
+  const blockUnexpectedNavigation = (event, url) => {
+    if (url !== APP_ENTRY_URL) event.preventDefault();
+  };
+  mainWindow.webContents.on('will-navigate', blockUnexpectedNavigation);
+  mainWindow.webContents.on('will-redirect', blockUnexpectedNavigation);
+  mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  mainWindow.webContents.session.setPermissionCheckHandler(() => false);
 
   mainWindow.once('ready-to-show', () => mainWindow.show());
   mainWindow.on('closed', () => { mainWindow = null; });

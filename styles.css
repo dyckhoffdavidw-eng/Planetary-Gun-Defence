@@ -44,7 +44,7 @@ button {
 }
 
 .app {
-  width: min(100%, 1100px);
+  width: min(100%, 1265px);
   margin: 0 auto;
 }
 
@@ -228,7 +228,8 @@ kbd {
 #game-canvas {
   display: block;
   width: 100%;
-  height: clamp(340px, calc(100svh - 415px), 590px);
+  /* 15% larger than the original 340px / (100svh - 415px) / 590px sizing. */
+  height: clamp(391px, calc(115svh - 477.25px), 678.5px);
   outline: none;
   cursor: crosshair;
   touch-action: none;
@@ -575,10 +576,18 @@ button:focus-visible {
   transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
 }
 
-.element-card:hover {
+.element-card:hover:not(:disabled) {
   border-color: var(--element-color);
   background: rgba(var(--element-rgb), 0.08);
   transform: translateY(-1px);
+}
+
+.element-card:disabled {
+  cursor: default;
+}
+
+.element-card.is-unaffordable {
+  opacity: 0.5;
 }
 
 .element-card.is-selected {
@@ -876,6 +885,21 @@ button:focus-visible {
     padding: 12px;
   }
 
+  .app-header {
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  .brand {
+    flex: 1 1 180px;
+    min-width: 0;
+  }
+
+  .brand h1 {
+    font-size: 0.95rem;
+    overflow-wrap: anywhere;
+  }
+
   .stats {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -890,7 +914,7 @@ button:focus-visible {
   }
 
   #game-canvas {
-    height: max(440px, calc(100svh - 285px));
+    height: max(506px, calc(115svh - 327.75px));
   }
 
   .overlay {

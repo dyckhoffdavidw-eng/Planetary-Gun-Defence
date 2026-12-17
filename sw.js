@@ -1,7 +1,7 @@
 'use strict';
 
 /*
- * Last Line — Base Defense, service worker.
+ * Planetary Gun Defence, service worker.
  *
  * Serves the game offline and keeps installed devices up to date.
  * Security rules:
@@ -12,8 +12,8 @@
  *    versioned static assets are immutable (URL contains the version tag), so they are cache-first.
  */
 
-const CACHE_VERSION = 'last-line-20261216-elements';
-const VERSION_TAG = 'v=20261216-elements';
+const CACHE_VERSION = 'planetary-gun-defence-20261217-rename';
+const VERSION_TAG = 'v=20261217-rename';
 
 const PRECACHE_URLS = [
   './',
@@ -58,32 +58,46 @@ self.addEventListener('fetch', (event) => {
   // HTML pages: network first so new deploys always arrive; fall back to cache offline.
   if (request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html')) {
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+      (async () => {
+        try {
+          const response = await fetch(request);
+          if (response.ok && response.type === 'basic') {
+            try {
+              const cache = await caches.open(CACHE_VERSION);
+              await cache.put(request, response.clone());
+            } catch {
+              // The network response is still usable if a cache write fails.
+            }
+          }
           return response;
-        })
-        .catch(() =>
-          caches
-            .match(request)
-            .then((cached) => cached || caches.match(`./index.html?${VERSION_TAG}`))
-        )
+        } catch {
+          return (
+            (await caches.match(request)) ||
+            (await caches.match(`./index.html?${VERSION_TAG}`)) ||
+            Response.error()
+          );
+        }
+      })()
     );
     return;
   }
 
   // Versioned static assets: cache first.
   event.respondWith(
-    caches.match(request).then((cached) => {
+    (async () => {
+      const cached = await caches.match(request);
       if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok && response.type === 'basic') {
-          const copy = response.clone();
-          caches.open(CACHE_VERSION).then((cache) => cache.put(request, copy));
+
+      const response = await fetch(request);
+      if (response.ok && response.type === 'basic') {
+        try {
+          const cache = await caches.open(CACHE_VERSION);
+          await cache.put(request, response.clone());
+        } catch {
+          // Ignore storage quota/private-mode failures; the response is still valid.
         }
-        return response;
-      });
-    })
+      }
+      return response;
+    })()
   );
 });
