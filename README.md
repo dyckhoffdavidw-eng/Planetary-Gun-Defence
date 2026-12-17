@@ -4,11 +4,11 @@ A browser and Windows desktop base-defence game set against a real NASA/Webb dee
 
 ## Share with friends
 
-- **Browser:** send https://dyckhoffdavidw-eng.github.io/planetary-gun-defence/ — no download or installation required.
+- **Browser:** send https://dyckhoffdavidw-eng.github.io/Planetary-Gun-Defence/ — no download or installation required.
 - **Mobile (Android & iOS):** open the browser link above on the phone, then tap **Install app** on Android, or **Share → Add to Home Screen** on iPhone/iPad. The game launches fullscreen with its own icon and works offline. Served over HTTPS with a strict Content-Security-Policy and a same-origin service worker.
 - **Windows:** two installers in each release:
-  - **Recommended:** https://github.com/dyckhoffdavidw-eng/planetary-gun-defence/releases/download/v1.5.0/Planetary-Gun-Defence-Setup-1.5.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
-  - **No-install option:** https://github.com/dyckhoffdavidw-eng/planetary-gun-defence/releases/download/v1.5.0/Planetary-Gun-Defence-1.5.0-win.zip — extract anywhere and double-click `Planetary Gun Defence.exe`. Runs without installing anything or needing Node.js/Electron.
+  - **Recommended:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.5.0/Planetary-Gun-Defence-Setup-1.5.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
+  - **No-install option:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.5.0/Planetary-Gun-Defence-1.5.0-win.zip — extract anywhere and double-click `Planetary Gun Defence.exe`. Runs without installing anything or needing Node.js/Electron.
 
 ## Play in a browser
 
