@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0b120e">
   <meta name="description" content="Planetary Gun Defence is a base-defence game: hold the line against enemy waves, earn gold and gun XP, and upgrade your weapons and defences.">
   <meta name="referrer" content="no-referrer">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self'; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; manifest-src 'self'; connect-src 'self' https://*.supabase.co; font-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
   <title>Planetary Gun Defence</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icon-192.png">
@@ -15,9 +15,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Planetary Gun Defence">
-  <link rel="stylesheet" href="styles.css?v=20261217-rename">
+  <link rel="stylesheet" href="styles.css?v=20261222-v160">
   <link rel="preload" as="image" href="space-background.jpg">
-  <script src="game.js?v=20261217-rename" defer></script>
+  <script src="supabase-config.js?v=20261222-v160"></script>
+  <script src="cloud.js?v=20261222-v160"></script>
+  <script src="game.js?v=20261222-v160" defer></script>
 </head>
 <body>
   <main class="app">
@@ -29,6 +31,7 @@
           <p>Base defence</p>
         </div>
       </div>
+      <button class="icon-button" id="leaderboard-header-button" type="button">Leaderboard</button>
       <button class="icon-button" id="install-button" type="button" hidden>Install app</button>
       <button class="icon-button" id="pause-button" type="button" disabled>Pause <kbd>P</kbd></button>
     </header>
@@ -52,6 +55,15 @@
         </div>
         <div class="health-track" aria-hidden="true">
           <div class="health-fill" id="health-fill"></div>
+        </div>
+        <div id="shield-hud" hidden>
+          <div class="health-heading">
+            <span class="stat-label">Deflector</span>
+            <strong id="shield-text">0 / 0</strong>
+          </div>
+          <div class="shield-track" aria-hidden="true">
+            <div class="shield-fill" id="shield-fill"></div>
+          </div>
         </div>
       </div>
       <div class="stat stat--gun-level">
@@ -79,6 +91,10 @@
             <span>Space for auto-aim</span>
           </div>
           <button class="button button--primary" id="start-button" type="button">Start defense</button>
+          <div class="menu-cloud-actions">
+            <button class="button button--secondary" id="menu-leaderboard-button" type="button">Leaderboard</button>
+            <button class="button button--secondary" id="menu-signin-button" type="button">Sign in</button>
+          </div>
         </div>
       </div>
 
@@ -133,6 +149,13 @@
                 </div>
                 <div class="skill-branches" id="base-branches"></div>
               </section>
+              <section class="skill-tree skill-tree--shield" aria-labelledby="shield-tree-title">
+                <div class="tree-heading">
+                  <span class="tree-icon" aria-hidden="true">⛨</span>
+                  <div><h3 id="shield-tree-title">Shield tech</h3><p>10 ranks per branch · Energy defenses</p></div>
+                </div>
+                <div class="skill-branches" id="shield-branches"></div>
+              </section>
               <section class="skill-tree skill-tree--projectiles" aria-labelledby="projectile-tree-title">
                 <div class="tree-heading">
                   <span class="tree-icon" aria-hidden="true">✦</span>
@@ -162,7 +185,12 @@
           <p class="eyebrow eyebrow--danger">Base lost</p>
           <h2>The line has fallen.</h2>
           <p>You reached wave <strong id="final-wave">1</strong> and stopped <strong id="final-kills">0</strong> enemies.</p>
-          <button class="button button--primary" id="retry-button" type="button">Try again</button>
+          <p class="score-status" id="gameover-score-status"></p>
+          <div class="gameover-actions">
+            <button class="button button--primary" id="retry-button" type="button">Try again</button>
+            <button class="button button--secondary" id="gameover-leaderboard-button" type="button">Leaderboard</button>
+            <button class="button button--secondary" id="gameover-signin-button" type="button" hidden>Sign in to save it</button>
+          </div>
         </div>
       </div>
     </section>
@@ -182,6 +210,7 @@
         <div><dt>Damage / meter</dt><dd id="stats-distance">0%/m</dd></div>
         <div><dt>Gun damage bonus</dt><dd id="stats-gun-bonus">+0%</dd></div>
         <div><dt>Base max health</dt><dd id="stats-max-health">100</dd></div>
+        <div><dt>Deflector shield</dt><dd id="stats-shield">None installed</dd></div>
         <div><dt>Damage resistance</dt><dd id="stats-resistance">0%</dd></div>
         <div><dt>Wave repair</dt><dd id="stats-wave-repair">0</dd></div>
       </dl>
@@ -197,5 +226,63 @@
       <span class="image-credit">Backdrop: <a href="https://science.nasa.gov/mission/webb/" target="_blank" rel="noopener noreferrer">NASA / ESA / CSA / STScI</a></span>
     </footer>
   </main>
+
+  <div class="overlay" id="account-overlay" hidden>
+    <div class="overlay-card overlay-card--cloud">
+      <p class="eyebrow">Commander access</p>
+      <div class="account-view" id="account-signed-in-view" hidden>
+        <h2>Command record</h2>
+        <dl class="account-details">
+          <div><dt>Signed in as</dt><dd id="account-email">—</dd></div>
+          <div><dt>Commander name</dt><dd id="account-name">—</dd></div>
+        </dl>
+        <div class="account-name-row">
+          <label class="field-label" for="account-name-input">Rename commander</label>
+          <input class="field" id="account-name-input" type="text" maxlength="24" autocomplete="username" spellcheck="false">
+        </div>
+        <p class="form-message" id="account-message" role="status"></p>
+        <div class="cloud-actions">
+          <button class="button button--primary" id="account-save-button" type="button">Save name</button>
+          <button class="button button--secondary" id="account-signout-button" type="button">Sign out</button>
+        </div>
+      </div>
+      <div class="account-view" id="account-signed-out-view" hidden>
+        <h2 id="auth-form-title">Sign in</h2>
+        <div class="auth-fields">
+          <div class="auth-field" id="signup-name-field" hidden>
+            <label class="field-label" for="auth-name-input">Commander name (shown on the leaderboard)</label>
+            <input class="field" id="auth-name-input" type="text" maxlength="24" autocomplete="nickname" spellcheck="false" placeholder="e.g. Nova Command">
+          </div>
+          <div class="auth-field">
+            <label class="field-label" for="auth-email-input">Email</label>
+            <input class="field" id="auth-email-input" type="email" autocomplete="email" spellcheck="false" placeholder="commander@example.com">
+          </div>
+          <div class="auth-field">
+            <label class="field-label" for="auth-password-input">Password</label>
+            <input class="field" id="auth-password-input" type="password" autocomplete="current-password" placeholder="At least 6 characters">
+          </div>
+        </div>
+        <p class="form-message" id="auth-message" role="status"></p>
+        <div class="cloud-actions">
+          <button class="button button--primary" id="auth-submit-button" type="button">Sign in</button>
+          <button class="button button--secondary" id="auth-mode-button" type="button">Create account</button>
+        </div>
+        <p class="auth-guest-hint">You can play without an account; scores are saved locally only. Signing in posts your best run to the global leaderboard.</p>
+      </div>
+      <button class="overlay-close" id="account-close-button" type="button" aria-label="Close account panel">✕</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="leaderboard-overlay" hidden>
+    <div class="overlay-card overlay-card--cloud overlay-card--leaderboard">
+      <p class="eyebrow">Hall of defence</p>
+      <h2>Global leaderboard</h2>
+      <p class="leaderboard-status" id="leaderboard-status"></p>
+      <ol class="leaderboard-list" id="leaderboard-list" hidden></ol>
+      <p class="leaderboard-personal" id="leaderboard-personal" hidden></p>
+      <button class="button button--secondary leaderboard-refresh" id="leaderboard-refresh-button" type="button">Refresh</button>
+      <button class="overlay-close" id="leaderboard-close-button" type="button" aria-label="Close leaderboard">✕</button>
+    </div>
+  </div>
 </body>
 </html>

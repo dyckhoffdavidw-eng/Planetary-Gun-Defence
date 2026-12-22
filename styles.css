@@ -968,3 +968,248 @@ button:focus-visible {
     transition: none !important;
   }
 }
+
+/* ---- Cloud: sign-in, account, leaderboard ---------------------------------- */
+
+#account-overlay,
+#leaderboard-overlay {
+  /* These panels live outside the game canvas and must cover the viewport. */
+  position: fixed;
+  z-index: 20;
+}
+
+.overlay-card--cloud {
+  position: relative;
+  width: min(100%, 460px);
+  padding: 28px 26px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  background: rgba(17, 25, 20, 0.97);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+}
+
+.overlay-card--leaderboard {
+  width: min(100%, 560px);
+}
+
+.overlay-card--cloud h2 {
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+}
+
+.overlay-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.overlay-close:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.field-label {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: left;
+}
+
+.field {
+  width: 100%;
+  padding: 11px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-light);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.95rem;
+}
+
+.field:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.auth-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 6px 0 12px;
+  text-align: left;
+}
+
+.account-name-row {
+  margin: 14px 0 8px;
+  text-align: left;
+}
+
+.form-message {
+  min-height: 1.3em;
+  margin: 10px 0 0;
+  color: var(--accent-light);
+  font-size: 0.85rem;
+}
+
+.cloud-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+  margin-top: 14px;
+}
+
+.button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+
+.account-details {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+
+.account-details div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--panel);
+}
+
+.account-details dt,
+.account-details dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.account-details dt {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.account-details dd {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.auth-guest-hint {
+  margin: 16px 0 0;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.55;
+}
+
+.menu-cloud-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.gameover-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+
+.score-status {
+  min-height: 1.3em;
+  color: var(--accent-light);
+}
+
+.leaderboard-status {
+  min-height: 1.2em;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.leaderboard-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.leaderboard-row {
+  display: grid;
+  grid-template-columns: 2.2rem 1fr auto;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+}
+
+.leaderboard-row--self {
+  border-color: var(--accent);
+  background: rgba(88, 214, 141, 0.08);
+}
+
+.leaderboard-rank {
+  color: var(--accent);
+  font-weight: 750;
+}
+
+.leaderboard-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-score {
+  color: var(--muted);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+.leaderboard-personal {
+  margin: 14px 0 0;
+  color: var(--accent-light);
+  font-size: 0.9rem;
+}
+
+.leaderboard-refresh {
+  margin-top: 16px;
+  min-width: 140px;
+}
+
+/* ---- Shield tech & deflector HUD ------------------------------------------- */
+
+.shield-track {
+  height: 6px;
+  margin-top: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #28332b;
+}
+
+.shield-fill {
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: #31b5ff;
+  transition: width 0.2s ease;
+}
