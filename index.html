@@ -15,11 +15,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Planetary Gun Defence">
-  <link rel="stylesheet" href="styles.css?v=20261222-v162">
+  <link rel="stylesheet" href="styles.css?v=20261222-v163">
   <link rel="preload" as="image" href="space-background.jpg">
-  <script src="supabase-config.js?v=20261222-v162"></script>
-  <script src="cloud.js?v=20261222-v162"></script>
-  <script src="game.js?v=20261222-v162" defer></script>
+  <script src="supabase-config.js?v=20261222-v163"></script>
+  <script src="cloud.js?v=20261222-v163"></script>
+  <script src="game.js?v=20261222-v163" defer></script>
 </head>
 <body>
   <main class="app">
@@ -54,17 +54,8 @@
           <span class="stat-label">Base integrity</span>
           <strong id="health-text">100 / 100</strong>
         </div>
-        <div class="health-track" aria-hidden="true">
+        <div class="health-track" id="health-track" aria-hidden="true">
           <div class="health-fill" id="health-fill"></div>
-        </div>
-        <div id="shield-hud" hidden>
-          <div class="health-heading">
-            <span class="stat-label">Deflector</span>
-            <strong id="shield-text">0 / 0</strong>
-          </div>
-          <div class="shield-track" aria-hidden="true">
-            <div class="shield-fill" id="shield-fill"></div>
-          </div>
         </div>
       </div>
       <div class="stat stat--gun-level">
@@ -136,43 +127,7 @@
             <div class="element-grid" id="element-grid"></div>
           </section>
           <section id="skills-panel" hidden>
-            <div class="skill-trees">
-              <section class="skill-tree skill-tree--gun" aria-labelledby="gun-tree-title">
-                <div class="tree-heading">
-                  <span class="tree-icon" aria-hidden="true">↑</span>
-                  <div><h3 id="gun-tree-title">Gunnery</h3><p>10 ranks per branch · Shared weapon skills</p></div>
-                </div>
-                <div class="skill-branches" id="gun-branches"></div>
-              </section>
-              <section class="skill-tree" aria-labelledby="base-tree-title">
-                <div class="tree-heading">
-                  <span class="tree-icon" aria-hidden="true">+</span>
-                  <div><h3 id="base-tree-title">Base</h3><p>10 ranks per branch · Defense systems</p></div>
-                </div>
-                <div class="skill-branches" id="base-branches"></div>
-              </section>
-              <section class="skill-tree skill-tree--shield" aria-labelledby="shield-tree-title">
-                <div class="tree-heading">
-                  <span class="tree-icon" aria-hidden="true">⛨</span>
-                  <div><h3 id="shield-tree-title">Shield tech</h3><p>10 ranks per branch · Energy defenses</p></div>
-                </div>
-                <div class="skill-branches" id="shield-branches"></div>
-              </section>
-              <section class="skill-tree skill-tree--projectiles" aria-labelledby="projectile-tree-title">
-                <div class="tree-heading">
-                  <span class="tree-icon" aria-hidden="true">✦</span>
-                  <div><h3 id="projectile-tree-title">Projectile tech</h3><p>10 ranks per branch · Applies to rifles, cannons, machine guns, and snipers</p></div>
-                </div>
-                <div class="skill-branches" id="projectile-branches"></div>
-              </section>
-              <section class="skill-tree skill-tree--laser" aria-labelledby="laser-tree-title">
-                <div class="tree-heading">
-                  <span class="tree-icon" aria-hidden="true">≋</span>
-                  <div><h3 id="laser-tree-title">Laser tech</h3><p>10 ranks per branch · Penetration and multiple beams</p></div>
-                </div>
-                <div class="skill-branches" id="laser-branches"></div>
-              </section>
-            </div>
+            <div class="skill-layout" id="skill-layout"></div>
           </section>
           <div class="repair-service">
             <div><strong>Field repairs</strong><span>Restore 30 base health</span></div>
@@ -284,6 +239,10 @@
         <label class="option-row">
           <span>Sound effects<i>Keyboard shortcut: M</i></span>
           <input type="checkbox" id="opt-sound" checked>
+        </label>
+        <label class="option-row">
+          <span>Base health bar<i>The integrity bar above the battlefield</i></span>
+          <input type="checkbox" id="opt-base-bar" checked>
         </label>
         <label class="option-row">
           <span>Enemy health bars<i>Shows a bar above damaged enemies</i></span>
