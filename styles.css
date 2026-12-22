@@ -1398,3 +1398,10 @@ button:focus-visible {
 .overlay-card--upgrades:has(.eyebrow.is-hidden-on-small) .upgrade-balance {
   margin-bottom: 4px;
 }
+
+/* Side defense towers card once purchased. */
+.weapon-card.is-installed {
+  border-color: var(--accent);
+  background: rgba(88, 214, 141, 0.08);
+  cursor: default;
+}
