@@ -12,14 +12,16 @@
  *    versioned static assets are immutable (URL contains the version tag), so they are cache-first.
  */
 
-const CACHE_VERSION = 'planetary-gun-defence-20261217-rename';
-const VERSION_TAG = 'v=20261217-rename';
+const CACHE_VERSION = 'planetary-gun-defence-20261222-v160';
+const VERSION_TAG = 'v=20261222-v160';
 
 const PRECACHE_URLS = [
   './',
   `./index.html?${VERSION_TAG}`,
   `./styles.css?${VERSION_TAG}`,
   `./game.js?${VERSION_TAG}`,
+  `./supabase-config.js?${VERSION_TAG}`,
+  `./cloud.js?${VERSION_TAG}`,
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',

@@ -11,6 +11,9 @@ const xpText = document.querySelector('#xp-text');
 const xpFill = document.querySelector('#xp-fill');
 const healthText = document.querySelector('#health-text');
 const healthFill = document.querySelector('#health-fill');
+const shieldHud = document.querySelector('#shield-hud');
+const shieldText = document.querySelector('#shield-text');
+const shieldFill = document.querySelector('#shield-fill');
 const pauseButton = document.querySelector('#pause-button');
 const menuOverlay = document.querySelector('#menu-overlay');
 const pauseOverlay = document.querySelector('#pause-overlay');
@@ -25,6 +28,7 @@ const repairCostText = document.querySelector('#repair-cost');
 const repairButton = document.querySelector('#repair-button');
 const gunBranches = document.querySelector('#gun-branches');
 const baseBranches = document.querySelector('#base-branches');
+const shieldBranches = document.querySelector('#shield-branches');
 const projectileBranches = document.querySelector('#projectile-branches');
 const laserBranches = document.querySelector('#laser-branches');
 const weaponGrid = document.querySelector('#weapon-grid');
@@ -51,6 +55,7 @@ const statsElements = {
   distance: document.querySelector('#stats-distance'),
   gunBonus: document.querySelector('#stats-gun-bonus'),
   maxHealth: document.querySelector('#stats-max-health'),
+  shield: document.querySelector('#stats-shield'),
   resistance: document.querySelector('#stats-resistance'),
   waveRepair: document.querySelector('#stats-wave-repair')
 };
@@ -69,6 +74,10 @@ const EXPLOSIVE_ROUNDS_RADIUS = 50;
 const EXPLOSIVE_DAMAGE_PER_RANK = 0.1;
 const ELEMENT_UNLOCK_COST = 10000;
 const SKILL_RANKS_PER_BRANCH = 10;
+const SHIELD_CAPACITY_PER_RANK = 25;
+const SHIELD_REGEN_PER_RANK = 3;
+const SHIELD_REGEN_DELAY = 3; // seconds without a base hit before the shield reboots
+const SHIELD_DEFLECT_PER_RANK = 0.04;
 const skillRankNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 // ---- Sound effects ----------------------------------------------------------
@@ -231,6 +240,11 @@ const skillDefinitions = [
   ...defineSkillBranch('base-plating', 'base', 'Plating', 'plating', 'Reinforced', '+20 base max health'),
   ...defineSkillBranch('base-engineering', 'base', 'Engineering', 'engineering', 'Engineering', '+6 base wave repair, +8% resist'),
 
+  // Shield tech: 3 branches with 10 ranks each
+  ...defineSkillBranch('shield-capacity', 'shield', 'Shield capacity', 'shieldCap', 'Aegis Core', '+25 shield capacity'),
+  ...defineSkillBranch('shield-recharge', 'shield', 'Recharge', 'shieldRecharge', 'Reboot Pulse', '+3 shield regen / second after a hit'),
+  ...defineSkillBranch('shield-deflect', 'shield', 'Deflection', 'shieldDeflect', 'Deflector', '+4% damage resistance while the shield holds'),
+
   // Projectile tech: 5 branches with 10 ranks each
   ...defineSkillBranch('projectile-multi', 'projectile', 'Split shot', 'multishot', 'Split Shot', '+1 projectile per split'),
   ...defineSkillBranch('projectile-bounce', 'projectile', 'Bounce shot', 'bounce', 'Bounce Shot', '+1 enemy bounce; bounced hits deal 60% damage'),
@@ -242,7 +256,7 @@ const skillDefinitions = [
   ...defineSkillBranch('laser-penetration', 'laser', 'Penetration', 'laserPenetration', 'Phase Piercer', '+1 target per beam; 20% damage falloff'),
   ...defineSkillBranch('laser-multi', 'laser', 'Multi laser', 'multiLaser', 'Split Emitter', '+1 beam; secondary beams deal 45% damage')
 ];
-const skillLevels = { damage: 0, rate: 0, singleShot: 0, critChance: 0, critAmount: 0, plating: 0, engineering: 0, multishot: 0, bounce: 0, bounceRange: 0, explosiveRounds: 0, distance: 0, laserPenetration: 0, multiLaser: 0 };
+const skillLevels = { damage: 0, rate: 0, singleShot: 0, critChance: 0, critAmount: 0, plating: 0, engineering: 0, shieldCap: 0, shieldRecharge: 0, shieldDeflect: 0, multishot: 0, bounce: 0, bounceRange: 0, explosiveRounds: 0, distance: 0, laserPenetration: 0, multiLaser: 0 };
 const skillNodes = new Map();
 const weaponDefinitions = [
   { id: 'rifle', name: 'Rifle', icon: '●', cost: 0, requiredLevel: 1, description: 'Balanced single-shot rifle. Uses every projectile skill.', damageMultiplier: 1, rateMultiplier: 1, speed: 700, projectiles: 1, splash: 0, pierce: 1, radius: 4 },
@@ -340,6 +354,8 @@ let gunXP = 0;
 let levelUpTimer = 0;
 let bossSpawned = false;
 let baseHealth = BASE_HEALTH;
+let baseShield = 0;
+let shieldRegenDelayTimer = 0;
 let enemies = [];
 let pendingSplits = [];
 let bullets = [];
@@ -411,12 +427,12 @@ function gunLevelFireRateMultiplier() {
 }
 
 function enemyStrengthScale() {
-  const fiveWaveBonus = Math.floor(wave / 5) * 0.06;
-  return 1 + (wave - 1) * 0.12 + (gunLevel - 1) * 0.04 + fiveWaveBonus;
+  const fiveWaveBonus = Math.floor(wave / 5) * 0.09;
+  return 1 + (wave - 1) * 0.22 + (gunLevel - 1) * 0.05 + fiveWaveBonus;
 }
 
 function enemyRewardScale() {
-  return 1 + (wave - 1) * 0.18 + (gunLevel - 1) * 0.08;
+  return 1 + (wave - 1) * 0.11 + (gunLevel - 1) * 0.05;
 }
 
 function splitShotRank() {
@@ -458,8 +474,17 @@ function maxBaseHealth() {
   return Math.round(BASE_HEALTH + skillLevels.plating * 20 * skillEffectScale());
 }
 
+function maxShield() {
+  return Math.round(skillLevels.shieldCap * SHIELD_CAPACITY_PER_RANK * skillEffectScale());
+}
+
+function shieldRegenRate() {
+  return skillLevels.shieldRecharge * SHIELD_REGEN_PER_RANK * skillEffectScale();
+}
+
 function baseDamageReduction() {
-  return skillLevels.engineering * 0.08;
+  const deflect = baseShield > 0 ? skillLevels.shieldDeflect * SHIELD_DEFLECT_PER_RANK : 0;
+  return Math.min(1, skillLevels.engineering * 0.08 + deflect);
 }
 
 function waveRepairAmount() {
@@ -508,6 +533,9 @@ function updateStatsWindow() {
   statsElements.distance.textContent = `${formatStatValue(skillLevels.distance * 0.15)}%/m`;
   statsElements.gunBonus.textContent = `+${formatStatValue((gunLevelDamageMultiplier() - 1) * 100)}%`;
   statsElements.maxHealth.textContent = maxBaseHealth();
+  statsElements.shield.textContent = maxShield() > 0
+    ? `${Math.ceil(baseShield)} / ${maxShield()} · +${formatStatValue(skillLevels.shieldDeflect * SHIELD_DEFLECT_PER_RANK * 100)}% deflect`
+    : 'None installed';
   statsElements.resistance.textContent = `${formatStatValue(baseDamageReduction() * 100)}%`;
   statsElements.waveRepair.textContent = waveRepairAmount();
 }
@@ -528,6 +556,13 @@ function updateHUD() {
   healthText.textContent = `${Math.ceil(baseHealth)} / ${maxBaseHealth()}`;
   healthFill.style.width = `${baseHealth / maxBaseHealth() * 100}%`;
   healthFill.style.background = baseHealth <= 30 ? '#ff6b6b' : '#58d68d';
+  if (maxShield() > 0) {
+    shieldHud.hidden = false;
+    shieldText.textContent = `${Math.ceil(baseShield)} / ${maxShield()}`;
+    shieldFill.style.width = `${(Math.max(0, baseShield) / maxShield()) * 100}%`;
+  } else {
+    shieldHud.hidden = true;
+  }
   updateStatsWindow();
 }
 
@@ -548,6 +583,7 @@ function startGame() {
   levelUpTimer = 0;
   bossSpawned = false;
   baseHealth = BASE_HEALTH;
+  baseShield = 0;
   currentWeapon = 'rifle';
   currentElement = 'none';
   lightningArcs = [];
@@ -576,6 +612,8 @@ function startGame() {
 
 function startWave(number) {
   wave = number;
+  baseShield = maxShield();
+  shieldRegenDelayTimer = 0;
   spawnRemaining = 4 + wave * 2;
   bossSpawned = false;
   spawnTimer = 0.6;
@@ -611,8 +649,8 @@ function createEnemy(type, x = 28 + Math.random() * Math.max(1, width - 56), y =
     x,
     y,
     type,
-    health: 2 + Math.floor((wave - 1) / 4),
-    maxHealth: 2 + Math.floor((wave - 1) / 4),
+    health: 3 + Math.floor((wave - 1) / 3),
+    maxHealth: 3 + Math.floor((wave - 1) / 3),
     radius: 14,
     speed: 46 + wave * 2.5,
     damage: 8,
@@ -630,7 +668,7 @@ function createEnemy(type, x = 28 + Math.random() * Math.max(1, width - 56), y =
   };
 
   if (type === 'fast') {
-    enemy.health = 1 + Math.floor((wave - 1) / 5);
+    enemy.health = 2 + Math.floor((wave - 1) / 4);
     enemy.radius = 10;
     enemy.speed = (88 + wave * 3) * 1.35;
     enemy.damage = 6;
@@ -655,7 +693,7 @@ function createEnemy(type, x = 28 + Math.random() * Math.max(1, width - 56), y =
     enemy.color = '#ff8c69';
   } else if (type === 'boss') {
     enemy.name = wave === 5 ? 'Butters' : 'Boss';
-    enemy.health = 55 + wave * 15;
+    enemy.health = 70 + wave * 16;
     enemy.radius = 34;
     enemy.speed = 22 + wave;
     enemy.damage = 35;
@@ -1146,7 +1184,14 @@ function updateLaser(deltaTime) {
 
 function damageBase(enemy, hitX = enemy.x, hitY = enemy.y) {
   const damageTaken = Math.max(1, Math.round(enemy.damage * (1 - baseDamageReduction())));
-  baseHealth = Math.max(0, baseHealth - damageTaken);
+  let damageToHealth = damageTaken;
+  if (baseShield > 0) {
+    const absorbed = Math.min(baseShield, damageToHealth);
+    baseShield = Math.max(0, Math.round((baseShield - absorbed) * 10) / 10);
+    damageToHealth -= absorbed;
+    shieldRegenDelayTimer = SHIELD_REGEN_DELAY;
+  }
+  baseHealth = Math.max(0, baseHealth - damageToHealth);
   addParticles(hitX, hitY, '#ff6b6b', 12, 130);
   screenShake = 8;
   updateHUD();
@@ -1161,6 +1206,7 @@ function endGame() {
   document.querySelector('#final-wave').textContent = wave;
   document.querySelector('#final-kills').textContent = kills;
   gameoverOverlay.hidden = false;
+  reportGameOverToLeaderboard(wave, kills);
 }
 
 function isArmoryOpen() {
@@ -1357,6 +1403,7 @@ function buildSkillTrees() {
   const trees = [
     { container: gunBranches, tree: 'gun', branches: ['Damage', 'Fire rate', 'Single shot', 'Crit chance', 'Crit amount'] },
     { container: baseBranches, tree: 'base', branches: ['Plating', 'Engineering'] },
+    { container: shieldBranches, tree: 'shield', branches: ['Shield capacity', 'Recharge', 'Deflection'] },
     { container: projectileBranches, tree: 'projectile', branches: ['Split shot', 'Bounce shot', 'Bounce range', 'Explosive rounds', 'Damage / meter'] },
     { container: laserBranches, tree: 'laser', branches: ['Penetration', 'Multi laser'] }
   ];
@@ -1437,6 +1484,10 @@ function buySkill(skillId) {
     baseHealth = Math.min(maxBaseHealth(), baseHealth + 20);
   }
 
+  if (skill.stat === 'shieldCap') {
+    baseShield = maxShield();
+  }
+
   upgradeMessage.textContent = `${skill.name} unlocked: ${skill.description}.`;
   updateHUD();
   updateUpgradeUI();
@@ -1482,6 +1533,16 @@ function update(deltaTime) {
   fireCooldown = Math.max(0, fireCooldown - deltaTime);
   lightningArcCooldown = Math.max(0, lightningArcCooldown - deltaTime);
   spawnTimer -= deltaTime;
+
+  // Deflector shield: recharge only after a quiet moment, then top up live.
+  if (maxShield() > 0) {
+    shieldRegenDelayTimer = Math.max(0, shieldRegenDelayTimer - deltaTime);
+    if (baseShield < maxShield() && shieldRegenDelayTimer <= 0 && shieldRegenRate() > 0) {
+      const before = Math.ceil((baseShield / maxShield()) * 20);
+      baseShield = Math.min(maxShield(), baseShield + shieldRegenRate() * deltaTime);
+      if (Math.ceil((baseShield / maxShield()) * 20) !== before) updateHUD();
+    }
+  }
 
   if (spawnRemaining > 0 && spawnTimer <= 0) {
     spawnEnemy();
@@ -1869,6 +1930,20 @@ function drawBase() {
   context.beginPath();
   context.ellipse(baseX, baseY + 35, 104, 8, 0, 0, Math.PI * 2);
   context.fill();
+
+  // Deflector dome: drawn while any shield capacity is installed and powered.
+  if (maxShield() > 0 && baseShield > 0) {
+    const shieldFraction = Math.max(0, baseShield) / maxShield();
+    context.save();
+    context.beginPath();
+    context.arc(baseX, baseY + 26, 112, Math.PI, 0);
+    context.strokeStyle = `rgba(49, 181, 255, ${(0.22 + 0.35 * shieldFraction) * (0.75 + 0.25 * pulse)})`;
+    context.lineWidth = 2.5;
+    context.stroke();
+    context.fillStyle = `rgba(49, 181, 255, ${0.05 + 0.05 * shieldFraction})`;
+    context.fill();
+    context.restore();
+  }
 
   // Rear communications and radar equipment.
   context.strokeStyle = '#ffffff';
@@ -2672,3 +2747,368 @@ if (installButton) {
     installButton.hidden = true;
   });
 }
+
+// ---- Cloud: sign-in, account, leaderboard -----------------------------------
+//
+// Accounts and scores live in a Supabase project (see supabase-config.js and
+// supabase-schema.sql). Everything here degrades gracefully: unconfigured or
+// offline, the game stays fully playable and just hides the cloud features.
+
+const accountOverlay = document.querySelector('#account-overlay');
+const accountSignedInView = document.querySelector('#account-signed-in-view');
+const accountSignedOutView = document.querySelector('#account-signed-out-view');
+const accountEmailText = document.querySelector('#account-email');
+const accountNameText = document.querySelector('#account-name');
+const accountNameInput = document.querySelector('#account-name-input');
+const accountMessage = document.querySelector('#account-message');
+const accountSaveButton = document.querySelector('#account-save-button');
+const accountSignoutButton = document.querySelector('#account-signout-button');
+const accountCloseButton = document.querySelector('#account-close-button');
+const authFormTitle = document.querySelector('#auth-form-title');
+const signupNameField = document.querySelector('#signup-name-field');
+const authNameInput = document.querySelector('#auth-name-input');
+const authEmailInput = document.querySelector('#auth-email-input');
+const authPasswordInput = document.querySelector('#auth-password-input');
+const authMessage = document.querySelector('#auth-message');
+const authSubmitButton = document.querySelector('#auth-submit-button');
+const authModeButton = document.querySelector('#auth-mode-button');
+const leaderboardOverlay = document.querySelector('#leaderboard-overlay');
+const leaderboardStatus = document.querySelector('#leaderboard-status');
+const leaderboardList = document.querySelector('#leaderboard-list');
+const leaderboardPersonal = document.querySelector('#leaderboard-personal');
+const leaderboardRefreshButton = document.querySelector('#leaderboard-refresh-button');
+const leaderboardCloseButton = document.querySelector('#leaderboard-close-button');
+const leaderboardHeaderButton = document.querySelector('#leaderboard-header-button');
+const menuLeaderboardButton = document.querySelector('#menu-leaderboard-button');
+const menuSigninButton = document.querySelector('#menu-signin-button');
+const gameoverLeaderboardButton = document.querySelector('#gameover-leaderboard-button');
+const gameoverSigninButton = document.querySelector('#gameover-signin-button');
+const gameoverScoreStatus = document.querySelector('#gameover-score-status');
+
+let authMode = 'signin';
+let resumeAfterCloudOverlay = false;
+let pendingScore = null;
+let leaderboardLoadToken = 0;
+
+function cloudOverlayIsOpen() {
+  return !accountOverlay.hidden || !leaderboardOverlay.hidden;
+}
+
+function openCloudOverlay(overlay) {
+  if (state === 'playing') {
+    // Reading the board while a wave is live would leave the base undefended.
+    togglePause();
+    resumeAfterCloudOverlay = true;
+  }
+  overlay.hidden = false;
+}
+
+function closeCloudOverlay(overlay) {
+  overlay.hidden = true;
+  if (!cloudOverlayIsOpen() && resumeAfterCloudOverlay) {
+    resumeAfterCloudOverlay = false;
+    if (state === 'paused') togglePause();
+  }
+}
+
+// While an account or leaderboard panel is open, swallow game keys (Space,
+// P, M, E) so nothing happens behind the dialog, and close on Escape.
+window.addEventListener('keydown', (event) => {
+  if (!cloudOverlayIsOpen()) return;
+  const target = event.target;
+  const isField = target instanceof HTMLElement
+    && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT');
+  if (event.code === 'Escape') {
+    event.preventDefault();
+    if (!accountOverlay.hidden) closeCloudOverlay(accountOverlay);
+    if (!leaderboardOverlay.hidden) closeCloudOverlay(leaderboardOverlay);
+    return;
+  }
+  if (isField) return;
+  event.stopImmediatePropagation();
+}, true);
+
+function onCloudSessionChanged() {
+  syncMenuSigninButton();
+  if (accountPanelIsOpen()) syncAccountView();
+  if (pendingScore && Cloud.isSignedIn()) {
+    const { finalWave, finalKills } = pendingScore;
+    pendingScore = null;
+    gameoverSigninButton.hidden = true;
+    if (!gameoverOverlay.hidden) reportGameOverToLeaderboard(finalWave, finalKills);
+  }
+}
+
+function syncMenuSigninButton() {
+  const user = Cloud.getUser();
+  menuSigninButton.textContent = user
+    ? Cloud.getDisplayName() || user.email || 'Account'
+    : 'Sign in';
+}
+
+// ---- Game over posting --------------------------------------------------------
+
+async function reportGameOverToLeaderboard(finalWave, finalKills) {
+  gameoverSigninButton.hidden = true;
+  if (!Cloud.isConfigured()) {
+    gameoverScoreStatus.textContent = 'Leaderboard is not configured on this copy yet.';
+    return;
+  }
+  if (!Cloud.isSignedIn()) {
+    pendingScore = { finalWave, finalKills };
+    gameoverScoreStatus.textContent = 'That was a run worth keeping. Sign in and it will post to the leaderboard.';
+    gameoverSigninButton.hidden = false;
+    return;
+  }
+  gameoverScoreStatus.textContent = 'Posting your best run…';
+  const result = await Cloud.reportGameOver(finalWave, finalKills);
+  if (result.submitted) {
+    const bestText = result.best
+      ? `Personal best: wave ${result.best.wave} · ${result.best.kills} kills`
+      : 'Score saved';
+    const rankText = result.rank > 0 ? ` Global rank #${result.rank}.` : '';
+    gameoverScoreStatus.textContent = `${bestText}.${rankText}`;
+  } else if (result.reason === 'signed-out') {
+    pendingScore = { finalWave, finalKills };
+    gameoverSigninButton.hidden = false;
+    gameoverScoreStatus.textContent = 'Your session ended. Sign in to keep your best run on the leaderboard.';
+  } else {
+    gameoverScoreStatus.textContent = `Could not post your score: ${result.reason}`;
+  }
+}
+
+// ---- Account / auth modal -----------------------------------------------------
+
+function accountPanelIsOpen() {
+  return !accountOverlay.hidden;
+}
+
+function openAccountOverlay() {
+  closeCloudOverlay(leaderboardOverlay);
+  syncAccountView();
+  openCloudOverlay(accountOverlay);
+}
+
+function syncAccountView() {
+  const user = Cloud.getUser();
+  if (user) {
+    accountSignedInView.hidden = false;
+    accountSignedOutView.hidden = true;
+    accountEmailText.textContent = user.email || '(no email)';
+    accountNameText.textContent = Cloud.getDisplayName() || '(not set)';
+    accountNameInput.value = Cloud.getDisplayName() || '';
+    accountMessage.textContent = '';
+  } else {
+    accountSignedInView.hidden = true;
+    accountSignedOutView.hidden = false;
+    if (authMode !== 'signin' && authMode !== 'signup') authMode = 'signin';
+    syncAuthFormMode();
+  }
+}
+
+function setAuthMode(nextMode) {
+  authMode = nextMode;
+  syncAuthFormMode();
+}
+
+function syncAuthFormMode() {
+  const isSignup = authMode === 'signup';
+  authFormTitle.textContent = isSignup ? 'Create account' : 'Sign in';
+  signupNameField.hidden = !isSignup;
+  authPasswordInput.autocomplete = isSignup ? 'new-password' : 'current-password';
+  authSubmitButton.textContent = isSignup ? 'Create account' : 'Sign in';
+  authModeButton.textContent = isSignup ? 'Have an account? Sign in instead' : 'New commander? Create an account';
+  authMessage.textContent = '';
+}
+
+function authBusy(isBusy) {
+  authSubmitButton.disabled = isBusy;
+  authModeButton.disabled = isBusy;
+}
+
+function getCloudErrorText(error) {
+  if (error instanceof Cloud.CloudError) {
+    if (error.code === 'unconfigured') {
+      return 'Leaderboard is not configured on this copy of the game.';
+    }
+    if (error.code === 'network') {
+      return 'Could not reach the leaderboard service. Check your connection and try again.';
+    }
+    if (error.status === 400 || error.status === 401 || error.status === 403) {
+      return 'Email or password was not accepted.';
+    }
+    return error.message;
+  }
+  return 'Something went wrong. Please try again.';
+}
+
+async function submitAuth() {
+  if (authSubmitButton.disabled) return;
+  const email = authEmailInput.value.trim();
+  const password = authPasswordInput.value;
+  if (!email || !email.includes('@')) {
+    authMessage.textContent = 'Enter a valid email address.';
+    return;
+  }
+  if (password.length < 6) {
+    authMessage.textContent = 'Password must be at least 6 characters.';
+    return;
+  }
+  authBusy(true);
+  authMessage.textContent = 'Contacting the defence network…';
+  try {
+    if (authMode === 'signup') {
+      const result = await Cloud.signUp(email, password, authNameInput.value);
+      if (result.confirmationRequired) {
+        setAuthMode('signin');
+        authMessage.textContent = 'Account created. Confirm the email, then sign in.';
+        return;
+      }
+    } else {
+      await Cloud.signIn(email, password);
+    }
+    authEmailInput.value = '';
+    authPasswordInput.value = '';
+    onCloudSessionChanged();
+    closeCloudOverlay(accountOverlay);
+  } catch (error) {
+    authMessage.textContent = getCloudErrorText(error);
+  } finally {
+    authBusy(false);
+  }
+}
+
+async function saveAccountName() {
+  accountMessage.textContent = 'Saving…';
+  try {
+    await Cloud.updateDisplayName(accountNameInput.value);
+    onCloudSessionChanged();
+    accountMessage.textContent = 'Commander name saved.';
+  } catch (error) {
+    accountMessage.textContent = getCloudErrorText(error);
+  }
+}
+
+async function signOutAccount() {
+  accountMessage.textContent = 'Signing out…';
+  try {
+    await Cloud.signOut();
+    onCloudSessionChanged();
+    closeCloudOverlay(accountOverlay);
+  } catch (error) {
+    accountMessage.textContent = getCloudErrorText(error);
+  }
+}
+
+// ---- Leaderboard modal --------------------------------------------------------
+
+function openLeaderboardOverlay() {
+  closeCloudOverlay(accountOverlay);
+  openCloudOverlay(leaderboardOverlay);
+  refreshLeaderboard();
+}
+
+async function refreshLeaderboard() {
+  const loadToken = ++leaderboardLoadToken;
+  if (!Cloud.isConfigured()) {
+    leaderboardList.hidden = true;
+    leaderboardPersonal.hidden = true;
+    leaderboardStatus.textContent = 'Leaderboard is not configured on this copy yet. '
+      + 'Add your project URL and public anon key to supabase-config.js to bring it online.';
+    return;
+  }
+  leaderboardStatus.textContent = 'Loading…';
+  let signedInUserId = null;
+  const currentUser = Cloud.getUser();
+  if (currentUser) signedInUserId = currentUser.id;
+
+  try {
+    const entries = await Cloud.fetchLeaderboard(10);
+    if (loadToken !== leaderboardLoadToken || leaderboardOverlay.hidden) return;
+
+    leaderboardList.textContent = '';
+    if (entries.length === 0) {
+      leaderboardStatus.textContent = 'No scores on the board yet. Be the first to hold the line.';
+      leaderboardList.hidden = true;
+    } else {
+      leaderboardStatus.textContent = '';
+      leaderboardList.hidden = false;
+      entries.forEach((entry, index) => {
+        const row = document.createElement('li');
+        row.className = 'leaderboard-row';
+        if (entry.userId && signedInUserId && entry.userId === signedInUserId) {
+          row.classList.add('leaderboard-row--self');
+        }
+        const rank = document.createElement('span');
+        rank.className = 'leaderboard-rank';
+        rank.textContent = String(index + 1);
+
+        const name = document.createElement('span');
+        name.className = 'leaderboard-name';
+        name.textContent = entry.name;
+
+        const score = document.createElement('span');
+        score.className = 'leaderboard-score';
+        score.textContent = `Wave ${entry.wave} · ${entry.kills}`;
+
+        row.append(rank, name, score);
+        leaderboardList.append(row);
+      });
+    }
+
+    if (Cloud.isSignedIn()) {
+      const best = await Cloud.fetchMyBest().catch(() => null);
+      if (loadToken !== leaderboardLoadToken || leaderboardOverlay.hidden) return;
+      if (best) {
+        leaderboardPersonal.textContent = `Your best: wave ${best.wave} · ${best.kills} kills`;
+        leaderboardPersonal.hidden = false;
+      } else {
+        leaderboardPersonal.textContent = 'You have not posted a score yet.';
+        leaderboardPersonal.hidden = false;
+      }
+    } else {
+      leaderboardPersonal.hidden = true;
+    }
+  } catch (error) {
+    if (loadToken !== leaderboardLoadToken) return;
+    leaderboardList.hidden = true;
+    leaderboardPersonal.hidden = true;
+    leaderboardStatus.textContent = getCloudErrorText(error);
+  }
+}
+
+// ---- Wiring -------------------------------------------------------------------
+
+menuLeaderboardButton.addEventListener('click', openLeaderboardOverlay);
+gameoverLeaderboardButton.addEventListener('click', openLeaderboardOverlay);
+leaderboardHeaderButton.addEventListener('click', openLeaderboardOverlay);
+leaderboardRefreshButton.addEventListener('click', refreshLeaderboard);
+leaderboardCloseButton.addEventListener('click', () => closeCloudOverlay(leaderboardOverlay));
+menuSigninButton.addEventListener('click', openAccountOverlay);
+gameoverSigninButton.addEventListener('click', () => {
+  setAuthMode('signup');
+  openAccountOverlay();
+});
+accountCloseButton.addEventListener('click', () => closeCloudOverlay(accountOverlay));
+authModeButton.addEventListener('click', () => setAuthMode(authMode === 'signup' ? 'signin' : 'signup'));
+authSubmitButton.addEventListener('click', submitAuth);
+accountSignoutButton.addEventListener('click', signOutAccount);
+accountSaveButton.addEventListener('click', saveAccountName);
+
+function wireCloudFields() {
+  const enterSubmit = (input, handler) => {
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        handler();
+      }
+    });
+  };
+  enterSubmit(authEmailInput, submitAuth);
+  enterSubmit(authPasswordInput, submitAuth);
+  enterSubmit(authNameInput, submitAuth);
+  enterSubmit(accountNameInput, saveAccountName);
+}
+
+wireCloudFields();
+syncMenuSigninButton();

@@ -7,8 +7,29 @@ A browser and Windows desktop base-defence game set against a real NASA/Webb dee
 - **Browser:** send https://dyckhoffdavidw-eng.github.io/Planetary-Gun-Defence/ — no download or installation required.
 - **Mobile (Android & iOS):** open the browser link above on the phone, then tap **Install app** on Android, or **Share → Add to Home Screen** on iPhone/iPad. The game launches fullscreen with its own icon and works offline. Served over HTTPS with a strict Content-Security-Policy and a same-origin service worker.
 - **Windows:** two installers in each release:
-  - **Recommended:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.5.0/Planetary-Gun-Defence-Setup-1.5.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
-  - **No-install option:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.5.0/Planetary-Gun-Defence-1.5.0-win.zip — extract anywhere and double-click `Planetary Gun Defence.exe`. Runs without installing anything or needing Node.js/Electron.
+  - **Recommended:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.0/Planetary-Gun-Defence-Setup-1.6.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
+  - **No-install option:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.0/Planetary-Gun-Defence-1.6.0-win.zip — extract anywhere and double-click `Planetary Gun Defence.exe`. Runs without installing anything or needing Node.js/Electron.
+
+## Sign in & global leaderboard (v1.6.0)
+
+Players can create a free account (email + password) and compete on a global leaderboard. Your best run — the highest wave reached and kills in that wave — is saved to your account automatically when a run ends, and never lowered by later runs.
+
+- **Sign in:** the **Sign in** button on the menu (or the game-over card after a run) opens the account panel. Creating an account also asks for a commander name, shown on the leaderboard; rename it any time from the account panel.
+- **Leaderboard:** the **Leaderboard** button in the header, menu, or game-over card shows the top 10 commanders worldwide, highlights your own entry, and shows your personal best.
+- **Guests:** playing without an account works exactly as before, and the board is visible as read-only. If you sign in, the next run you finish posts automatically.
+- **Offline / unconfigured:** when there is no internet, or the Supabase project is not yet configured, the game stays fully playable and simply reports the leaderboard as unavailable.
+
+### Backend setup (Supabase)
+
+The cloud side is a free-tier [Supabase](https://supabase.com) project:
+
+1. Create a project at https://supabase.com and note the **Project URL** and public **anon key** (Project Settings → API).
+2. Run `supabase-schema.sql` in the project's SQL editor (Dashboard → SQL). It creates the `leaderboard_entries` table with row level security (public read, no direct writes) and the `submit_score(p_wave, p_kills)` function that owns every write — it only ever updates the signed-in player's own row, and only when the new score beats their current best.
+3. Paste the URL and anon key into `supabase-config.js`.
+
+That key is public by design: it only grants read access to the board and is protected server-side by RLS. Scores are game-client-verified (a modified client could submit inflated numbers), which is acceptable for a casual board.
+
+This uses no npm packages — `cloud.js` is a small REST client that works under the strict CSP in the browser, PWA, and Electron builds. Email auto-confirmation can be turned off in Supabase (Authentication → Providers → Email) so sign-ups are immediate; otherwise new accounts must confirm by email first.
 
 ## Play in a browser
 
@@ -16,7 +37,7 @@ Open `index.html` in a modern browser. No installation is required.
 
 ## Run the hardened website
 
-The browser build is a static site with no accounts, forms, backend, or third-party scripts. For local/production-style hosting with the full security header set, run:
+The browser build is a static site with no third-party scripts; the only network calls it makes are to your own Supabase project (optional leaderboard, see above). For local/production-style hosting with the full security header set, run:
 
 ```powershell
 npm run web
@@ -50,7 +71,7 @@ npm start
 npm run dist
 ```
 
-The standalone executable is created at `dist\Planetary-Gun-Defence-Setup-1.5.0.exe` (installer), with a `dist\Planetary-Gun-Defence-1.5.0-win.zip` no-install archive alongside it. Send either to other Windows users; they do not need Node.js or Electron installed.
+The standalone executable is created at `dist\Planetary-Gun-Defence-Setup-1.6.0.exe` (installer), with a `dist\Planetary-Gun-Defence-1.6.0-win.zip` no-install archive alongside it. Send either to other Windows users; they do not need Node.js or Electron installed.
 
 The executable is unsigned, so Windows SmartScreen may display a warning when it is first opened.
 
@@ -104,12 +125,13 @@ Weapons require both the necessary gun level and a one-time gold unlock cost.
 - **Shield:** appears from wave 15; projects a 110-pixel aura that reduces damage to itself and nearby allies by 55%.
 - **Healer:** appears from wave 10; restores 12% health to the most injured nearby ally every 2.4 seconds.
 - Kills grant gun XP. The maximum gun level is 100. Each level adds 3% gun damage and 1% firing speed, and each level requires more XP.
-- Enemy health, damage, gold, and XP scale with both wave number and gun level. Enemies gain an additional 6% health every five waves. Enemy takedowns and wave bonuses award 0.75× gold.
+- Enemy health, damage, gold, and XP scale with both wave number and gun level. Health grows steeply: about 22% more per wave plus an additional 9% every five waves (and 5% per gun level), so later waves are considerably tougher than the same waves in early versions. Gold rewards grow much more slowly than before (11% per wave, 5% per gun level). Enemy takedowns and wave bonuses award 0.75× gold.
 
 ## Skill trees
 
 - **Gunnery:** 10 bullet-damage ranks (+1 each), 10 fire-rate ranks (+0.6 shots/sec each), 10 Single shot ranks, 10 Crit Chance ranks, and 10 Crit Amount ranks, for 50 total ranks. Each Single shot rank adds 50% projectile damage and multiplies fire rate by 0.8, with the fire-rate penalty compounding across ranks. Each Crit Chance rank adds 3% critical chance, reaching 30% at rank 10. Critical hits start at 150% damage, and each Crit Amount rank adds 25%, reaching 400% at rank 10. Critical hits apply to bullets and the Laser; critical bullets are pink. Focused Shot and Split Shot are mutually exclusive upgrade paths.
 - **Base:** 10 ranks each of maximum-health plating and engineering, for 20 total ranks. Engineering adds damage resistance and repairs after each wave.
+- **Shield tech:** 10 ranks each of Shield capacity (Aegis Core), Recharge (Reboot Pulse), and Deflection (Deflector), for 30 total ranks. Installing capacity adds a deflector shield with **+25 capacity per rank** that absorbs every hit before base health takes damage and fully reboots at the start of each wave; purchasing capacity refills it. Recharge adds **+3 shield regeneration per second per rank**, active after 3 seconds without the base taking a hit; the fill animates live below the base integrity bar. Deflection adds **+4% damage resistance per rank while the shield holds**. A powered dome ring is drawn over the base while the shield is up; the shield is shown in the live stats console and the strength bar only appears once capacity is installed.
 - **Projectile tech:** 10 Split Shot ranks, 10 Bounce Shot ranks, 10 Bounce Range ranks, 10 Explosive Rounds ranks, and 10 damage-per-meter ranks, for 50 total ranks. Split Shot is locked and inactive while the twin machine gun is equipped. When Split Shot is active on other weapons, the shot splits after traveling 120 pixels into 1 + Split Shot rank projectiles, with a 0.12-radian spread between shots. Each Split Shot rank multiplies projectile damage by 0.8. Bounce Shot replaces wall bouncing: after a full-damage first hit, the projectile redirects to the nearest enemy behind the hit enemy within range, and each bounced hit deals 60% of normal projectile damage. Bounce Shot cannot be purchased or used while Lightning is attuned. Each Bounce Shot rank adds one enemy bounce. Bounce Range starts at 140 pixels and adds 30 pixels per rank, reaching 440 pixels at rank 10. Explosive Rounds creates 50-pixel explosions and adds 10% splash damage per rank, stacking with the Cannon's existing splash damage. One in-game meter is 100 pixels, and each Longshot rank adds 0.15% damage per meter; the distance bonus is capped at +200%.
 - **Laser tech:** 10 Penetration ranks and 10 Multi laser ranks, for 20 total ranks. The Laser must be equipped to purchase these upgrades. Each Penetration rank adds one target per beam, with 20% damage falloff per target. Each Multi laser rank adds a beam; secondary beams deal 45% damage.
-- There are 140 total upgrades across 14 branches. Later ranks require only the previous rank and gold; there are no gun-level requirements. Rank-one upgrades cost 75 gold; later ranks cost 200 × their rank number (400, 600, and so on through rank 10 at 2,000 gold). Damage, fire-rate bonuses, plating health, and engineering repairs scale with gun level. Gold comes from enemy takedowns and wave bonuses. The Armory is available between waves and from the pause menu.
+- There are 170 total upgrades across 17 branches. Later ranks require only the previous rank and gold; there are no gun-level requirements. Rank-one upgrades cost 75 gold; later ranks cost 200 × their rank number (400, 600, and so on through rank 10 at 2,000 gold). Damage, fire-rate bonuses, plating health, shield capacity, and engineering repairs scale with gun level. Gold comes from enemy takedowns and wave bonuses. The Armory is available between waves and from the pause menu.

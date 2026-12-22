@@ -1,13 +1,13 @@
 {
   "name": "planetary-gun-defence",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Planetary Gun Defence: a base-defence game with gun and base skill trees.",
   "main": "main.cjs",
   "private": true,
   "scripts": {
     "start": "electron .",
     "web": "node server.cjs",
-    "test:syntax": "node --check game.js && node --check main.cjs && node --check server.cjs && node --check sw.js",
+    "test:syntax": "node --check game.js && node --check cloud.js && node --check supabase-config.js && node --check main.cjs && node --check server.cjs && node --check sw.js",
     "dist": "electron-builder --x64"
   },
   "build": {
@@ -22,6 +22,8 @@
       "styles.css",
       "game.js",
       "main.cjs",
+      "supabase-config.js",
+      "cloud.js",
       "icon.png",
       "manifest.webmanifest",
       "sw.js",
