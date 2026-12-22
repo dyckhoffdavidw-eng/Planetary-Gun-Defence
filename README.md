@@ -7,10 +7,10 @@ A browser and Windows desktop base-defence game set against a real NASA/Webb dee
 - **Browser:** send https://dyckhoffdavidw-eng.github.io/Planetary-Gun-Defence/ — no download or installation required.
 - **Mobile (Android & iOS):** open the browser link above on the phone, then tap **Install app** on Android, or **Share → Add to Home Screen** on iPhone/iPad. The game launches fullscreen with its own icon and works offline. Served over HTTPS with a strict Content-Security-Policy and a same-origin service worker.
 - **Windows:** two installers in each release:
-  - **Recommended:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.0/Planetary-Gun-Defence-Setup-1.6.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
-  - **No-install option:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.0/Planetary-Gun-Defence-1.6.0-win.zip — extract anywhere and double-click `Planetary Gun Defence.exe`. Runs without installing anything or needing Node.js/Electron.
+  - **Recommended:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.1/Planetary-Gun-Defence-Setup-1.6.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
+  - **No-install option:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.1/Planetary-Gun-Defence-1.6.0-win.zip — extract anywhere and double-click `Planetary Gun Defence.exe`. Runs without installing anything or needing Node.js/Electron.
 
-## Sign in & global leaderboard (v1.6.0)
+## Sign in & global leaderboard (v1.6.1)
 
 Players can create a free account (email + password) and compete on a global leaderboard. Your best run — the highest wave reached and kills in that wave — is saved to your account automatically when a run ends, and never lowered by later runs.
 
@@ -30,6 +30,10 @@ The cloud side is a free-tier [Supabase](https://supabase.com) project:
 That key is public by design: it only grants read access to the board and is protected server-side by RLS. Scores are game-client-verified (a modified client could submit inflated numbers), which is acceptable for a casual board.
 
 This uses no npm packages — `cloud.js` is a small REST client that works under the strict CSP in the browser, PWA, and Electron builds. Email auto-confirmation can be turned off in Supabase (Authentication → Providers → Email) so sign-ups are immediate; otherwise new accounts must confirm by email first.
+
+## The gunner and the weapons (v1.6.1)
+
+A helmeted operator now mans the gun: they turn with the aim line, breathe with an idle sway, brace when the weapon kicks, and grip the rear housing from above like a real turret gunner. Every weapon was redrawn with hardware-grounded military/CIWS details — counterweight housings, armored shrouds with thermal vents, rivets, panel seams, ammunition drums and belts, pronged muzzle brakes, status lights, and (for the Laser) glowing capacitor cells — so each of the five weapons reads as one mechanical system instead of a simple barrel.
 
 ## Play in a browser
 
