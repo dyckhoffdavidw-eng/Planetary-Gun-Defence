@@ -75,7 +75,7 @@ const SHIELD_CAPACITY_PER_RANK = 25;
 const SHIELD_REGEN_PER_RANK = 3;
 const SHIELD_REGEN_DELAY = 3; // seconds without a base hit before the shield reboots
 const SHIELD_DEFLECT_PER_RANK = 0.04;
-const SHIELD_RX = 138; // stop boundary of the shield bubble (x half-axis)
+const SHIELD_RX = 158; // stop boundary of the shield bubble (x half-axis)
 const SHIELD_RY = 85;  // stop boundary of the shield bubble (y half-axis)
 const SHIELD_CONTACT_MARGIN = 4;
 const THORNS_DAMAGE_PER_RANK = 12;
@@ -1045,7 +1045,7 @@ function updateEnemyProjectiles(deltaTime) {
     const hitShield = maxShield() > 0 && baseShield > 0
       && (hitCenterX / SHIELD_RX) ** 2 + (hitCenterY / SHIELD_RY) ** 2 <= 1;
     const reachedBase = hitShield
-      || (projectile.y >= height - 58 && Math.abs(projectile.x - width / 2) <= 104);
+      || (projectile.y >= height - 58 && Math.abs(projectile.x - width / 2) <= 130);
     if (reachedBase) {
       enemyProjectiles.splice(index, 1);
       damageBase({ damage: projectile.damage }, projectile.x, projectile.y);
@@ -1071,7 +1071,7 @@ function updateSideTurrets(deltaTime) {
   for (const config of configs) {
     const turret = config.turret;
     const side = config.side;
-    const turretX = width / 2 + side * 71;
+    const turretX = width / 2 + side * 95;
     let target = null;
     let targetDistance = SIDE_TURRET_RANGE;
     for (const enemy of enemies) {
@@ -2212,8 +2212,8 @@ function drawBase() {
     const shieldFraction = Math.max(0, baseShield) / maxShield();
     const flash = Math.max(0, shieldRegenDelayTimer - SHIELD_REGEN_DELAY + 0.35) / 0.35;
     const glow = 0.65 + 0.35 * pulse;
-    const shieldRX = 150;
-    const shieldRY = 92;
+    const shieldRX = 165;
+    const shieldRY = 96;
     context.save();
     // Soft outer bloom.
     context.strokeStyle = `rgba(64, 200, 255, ${(0.10 + 0.16 * shieldFraction + 0.25 * flash) * glow})`;
@@ -2272,11 +2272,25 @@ function drawBase() {
   context.arc(baseX + 70, baseY - 25, 2.5 + pulse, 0, Math.PI * 2);
   context.fill();
 
+  // Defensive spikes along the deck's upper edge, outside the towers:
+  // dark blades with lime tips.
+  for (let index = 0; index < 3; index += 1) {
+    for (const side of [-1, 1]) {
+      const spikeX = baseX + side * (93 + index * 17);
+      fillPolygon([
+        [spikeX, baseY - 4], [spikeX + side * 9, baseY - 4], [spikeX + side * 4.5, baseY - 17]
+      ], '#0d1114');
+      fillPolygon([
+        [spikeX + side * 2.5, baseY - 11], [spikeX + side * 6, baseY - 11], [spikeX + side * 4.5, baseY - 17]
+      ], '#7cff4f');
+    }
+  }
+
   // Angled armored chassis: obsidian plating with an acid-green edge.
   fillPolygon([
-    [baseX - 115, baseY + 14], [baseX - 100, baseY + 2], [baseX - 51, baseY - 5],
-    [baseX + 51, baseY - 5], [baseX + 100, baseY + 2], [baseX + 115, baseY + 14],
-    [baseX + 106, baseY + 36], [baseX - 106, baseY + 36]
+    [baseX - 145, baseY + 14], [baseX - 122, baseY + 2], [baseX - 51, baseY - 5],
+    [baseX + 51, baseY - 5], [baseX + 122, baseY + 2], [baseX + 145, baseY + 14],
+    [baseX + 136, baseY + 36], [baseX - 136, baseY + 36]
   ], '#07090b');
   context.strokeStyle = '#1f2a22';
   context.lineWidth = 1.5;
@@ -2289,31 +2303,31 @@ function drawBase() {
   context.restore();
   // Aggressive corner blades.
   fillPolygon([
-    [baseX - 115, baseY + 14], [baseX - 130, baseY + 26], [baseX - 106, baseY + 30]
+    [baseX - 145, baseY + 14], [baseX - 164, baseY + 27], [baseX - 136, baseY + 30]
   ], '#07090b');
   fillPolygon([
-    [baseX + 115, baseY + 14], [baseX + 130, baseY + 26], [baseX + 106, baseY + 30]
+    [baseX + 145, baseY + 14], [baseX + 164, baseY + 27], [baseX + 136, baseY + 30]
   ], '#07090b');
   // Panel seams across the deck.
   context.strokeStyle = 'rgba(124, 255, 79, 0.14)';
   context.lineWidth = 1;
   context.beginPath();
-  context.moveTo(baseX - 60, baseY + 6);
-  context.lineTo(baseX - 52, baseY + 32);
-  context.moveTo(baseX + 60, baseY + 6);
-  context.lineTo(baseX + 52, baseY + 32);
-  context.moveTo(baseX - 104, baseY + 20);
-  context.lineTo(baseX + 104, baseY + 20);
+  context.moveTo(baseX - 66, baseY + 6);
+  context.lineTo(baseX - 56, baseY + 32);
+  context.moveTo(baseX + 66, baseY + 6);
+  context.lineTo(baseX + 56, baseY + 32);
+  context.moveTo(baseX - 130, baseY + 20);
+  context.lineTo(baseX + 130, baseY + 20);
   context.stroke();
 
   // Reinforced side pods with acid feed lines toward the turret.
   fillPolygon([
-    [baseX - 105, baseY + 8], [baseX - 61, baseY + 2], [baseX - 49, baseY + 10],
-    [baseX - 53, baseY + 33], [baseX - 95, baseY + 33]
+    [baseX - 132, baseY + 8], [baseX - 61, baseY + 2], [baseX - 49, baseY + 10],
+    [baseX - 53, baseY + 33], [baseX - 122, baseY + 33]
   ], '#0d1114');
   fillPolygon([
-    [baseX + 105, baseY + 8], [baseX + 61, baseY + 2], [baseX + 49, baseY + 10],
-    [baseX + 53, baseY + 33], [baseX + 95, baseY + 33]
+    [baseX + 132, baseY + 8], [baseX + 61, baseY + 2], [baseX + 49, baseY + 10],
+    [baseX + 53, baseY + 33], [baseX + 122, baseY + 33]
   ], '#0d1114');
   context.strokeStyle = '#1c2420';
   context.lineWidth = 1.2;
@@ -2326,10 +2340,10 @@ function drawBase() {
   context.setLineDash([9, 7]);
   context.lineDashOffset = (performance.now() * -0.045) % 16;
   context.beginPath();
-  context.moveTo(baseX - 97, baseY + 16);
-  context.lineTo(baseX - 44, baseY + 16);
-  context.moveTo(baseX + 97, baseY + 16);
-  context.lineTo(baseX + 44, baseY + 16);
+  context.moveTo(baseX - 126, baseY + 17);
+  context.lineTo(baseX - 46, baseY + 17);
+  context.moveTo(baseX + 126, baseY + 17);
+  context.lineTo(baseX + 46, baseY + 17);
   context.stroke();
   context.setLineDash([]);
   context.restore();
@@ -2358,17 +2372,17 @@ function drawBase() {
   // Military ventilation grilles.
   context.fillStyle = '#04060a';
   for (let index = 0; index < 4; index += 1) {
-    context.fillRect(baseX - 92 + index * 7, baseY + 19, 4, 10);
-    context.fillRect(baseX + 71 + index * 7, baseY + 19, 4, 10);
+    context.fillRect(baseX - 100 + index * 7, baseY + 19, 4, 10);
+    context.fillRect(baseX + 65 + index * 7, baseY + 19, 4, 10);
   }
   context.fillStyle = 'rgba(124, 255, 79, 0.5)';
-  context.fillRect(baseX - 92, baseY + 23, 30, 1);
-  context.fillRect(baseX + 71, baseY + 23, 30, 1);
+  context.fillRect(baseX - 100, baseY + 23, 30, 1);
+  context.fillRect(baseX + 65, baseY + 23, 30, 1);
 
   // Hazard chevrons in acid yellow-green on the armor shoulders.
   for (let index = 0; index < 3; index += 1) {
-    const left = baseX - 96 + index * 9;
-    const right = baseX + 78 + index * 9;
+    const left = baseX - 118 + index * 9;
+    const right = baseX + 100 + index * 9;
     fillPolygon([[left, baseY + 10], [left + 5, baseY + 9], [left + 9, baseY + 15], [left + 4, baseY + 16]], '#b6ff57');
     fillPolygon([[right, baseY + 9], [right + 5, baseY + 10], [right + 1, baseY + 16], [right - 4, baseY + 15]], '#b6ff57');
   }
@@ -2390,8 +2404,8 @@ function drawBase() {
   context.shadowBlur = 8 + pulse * 7;
   context.fillStyle = '#7cff4f';
   context.fillRect(baseX - 38, baseY + 7, 76, 3);
-  context.fillRect(baseX - 106, baseY + 12, 5, 3);
-  context.fillRect(baseX + 101, baseY + 12, 5, 3);
+  context.fillRect(baseX - 133, baseY + 12, 5, 3);
+  context.fillRect(baseX + 128, baseY + 12, 5, 3);
   context.restore();
 
   // Side defense towers: one big twin-barrel mount per pod. Locked pads show
@@ -2400,7 +2414,7 @@ function drawBase() {
     const side = mount[0];
     const towerTurret = mount[1];
     const towerOwned = mount[2];
-    const towerX = baseX + side * 71;
+    const towerX = baseX + side * 95;
     const towerY = baseY + 24;
     context.save();
     context.translate(towerX, towerY);
@@ -2465,8 +2479,8 @@ function drawBase() {
   context.fillStyle = '#5d6657';
   context.font = '700 7px system-ui';
   context.textAlign = 'center';
-  context.fillText('PGD-01', baseX - 69, baseY + 31);
-  context.fillText('PGD-01', baseX + 69, baseY + 31);
+  context.fillText('PGD-01', baseX - 92, baseY + 31);
+  context.fillText('PGD-01', baseX + 92, baseY + 31);
   context.fillStyle = '#7cff4f';
   context.font = '800 8px system-ui';
   context.fillText('BASE', baseX, baseY + 26);
