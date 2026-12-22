@@ -34,6 +34,7 @@ const laserBranches = document.querySelector('#laser-branches');
 const weaponGrid = document.querySelector('#weapon-grid');
 const currentWeaponText = document.querySelector('#current-weapon');
 const footerWeaponText = document.querySelector('#footer-weapon');
+const fpsReadout = document.querySelector('#fps-readout');
 const weaponsPanel = document.querySelector('#weapons-panel');
 const elementsPanel = document.querySelector('#elements-panel');
 const skillsPanel = document.querySelector('#skills-panel');
@@ -79,6 +80,31 @@ const SHIELD_REGEN_PER_RANK = 3;
 const SHIELD_REGEN_DELAY = 3; // seconds without a base hit before the shield reboots
 const SHIELD_DEFLECT_PER_RANK = 0.04;
 const skillRankNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+
+// ---- Player options ----------------------------------------------------------
+// Every option has an immediate effect, is saved per device, and works with
+// the keyboard shortcuts (M still toggles sound at any time).
+
+const SETTINGS_STORE_KEY = 'pgd-settings';
+const settings = {
+  sound: true,
+  enemyHealthBars: true,
+  screenShake: true,
+  aimGuide: false,
+  showFps: false
+};
+try {
+  Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_STORE_KEY) || '{}'));
+} catch {
+  // Corrupt or unavailable storage: fall back to the defaults.
+}
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_STORE_KEY, JSON.stringify(settings));
+  } catch {
+    // Private mode simply does not persist the choices.
+  }
+}
 
 // ---- Sound effects ----------------------------------------------------------
 // All effects are synthesized with the Web Audio API, so the game stays free
@@ -208,6 +234,9 @@ const gameAudio = (() => {
         masterGain.gain.setValueAtTime(0.3, audioContext.currentTime);
       }
       return muted;
+    },
+    setMuted(value) {
+      if (muted !== value) this.toggleMute();
     }
   };
 })();
@@ -1931,16 +1960,47 @@ function drawBase() {
   context.ellipse(baseX, baseY + 35, 104, 8, 0, 0, Math.PI * 2);
   context.fill();
 
-  // Deflector dome: drawn while any shield capacity is installed and powered.
+  // Planetary deflector shield: a vivid light-blue bubble around the base,
+  // layered from a soft bloom to a crisp ring with drifting shimmer dashes.
+  // It flashes briefly when something hits it.
   if (maxShield() > 0 && baseShield > 0) {
     const shieldFraction = Math.max(0, baseShield) / maxShield();
+    const flash = Math.max(0, shieldRegenDelayTimer - SHIELD_REGEN_DELAY + 0.35) / 0.35;
+    const glow = 0.65 + 0.35 * pulse;
+    const shieldRX = 150;
+    const shieldRY = 92;
     context.save();
+    // Soft outer bloom.
+    context.strokeStyle = `rgba(64, 200, 255, ${(0.10 + 0.16 * shieldFraction + 0.25 * flash) * glow})`;
+    context.lineWidth = 18;
     context.beginPath();
-    context.arc(baseX, baseY + 26, 112, Math.PI, 0);
-    context.strokeStyle = `rgba(49, 181, 255, ${(0.22 + 0.35 * shieldFraction) * (0.75 + 0.25 * pulse)})`;
-    context.lineWidth = 2.5;
+    context.ellipse(baseX, baseY + 8, shieldRX, shieldRY, 0, 0, Math.PI * 2);
     context.stroke();
-    context.fillStyle = `rgba(49, 181, 255, ${0.05 + 0.05 * shieldFraction})`;
+    // Mid halo.
+    context.strokeStyle = `rgba(49, 181, 255, ${(0.28 + 0.4 * shieldFraction + 0.4 * flash) * glow})`;
+    context.lineWidth = 6;
+    context.beginPath();
+    context.ellipse(baseX, baseY + 8, shieldRX - 6, shieldRY - 5, 0, 0, Math.PI * 2);
+    context.stroke();
+    // Crisp main arc.
+    context.strokeStyle = `rgba(120, 225, 255, ${(0.6 + 0.3 * shieldFraction + 0.5 * flash) * glow})`;
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.ellipse(baseX, baseY + 8, shieldRX - 10, shieldRY - 8, 0, 0, Math.PI * 2);
+    context.stroke();
+    // Animated shimmer: dashes drifting around the ring.
+    context.strokeStyle = `rgba(190, 245, 255, ${(0.3 + 0.3 * shieldFraction) * glow})`;
+    context.lineWidth = 4;
+    context.setLineDash([16, 26]);
+    context.lineDashOffset = -performance.now() * 0.05;
+    context.beginPath();
+    context.ellipse(baseX, baseY + 8, shieldRX - 10, shieldRY - 8, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.setLineDash([]);
+    // Interior tint: everything inside sits behind the field.
+    context.fillStyle = `rgba(49, 181, 255, ${0.045 + 0.05 * shieldFraction})`;
+    context.beginPath();
+    context.ellipse(baseX, baseY + 8, shieldRX, shieldRY, 0, 0, Math.PI * 2);
     context.fill();
     context.restore();
   }
@@ -2112,11 +2172,57 @@ function drawMuzzleBrake(muzzleX, halfWidth, prongLength, bodyWidth, bodyColor) 
   context.fillRect(muzzleX + 3, -halfWidth, 2, halfWidth * 2);
 }
 
+function drawCrewPod(podX) {
+  // Enclosed armored crew pod built into the weapon's tail: the operator is
+  // part of the gun, riding inside its housing and recoiling with it.
+  const headX = podX + 2;
+  // Pod housing, armor-colored with a service stripe.
+  context.beginPath();
+  context.roundRect(podX - 11, -10, 22, 20, 6);
+  context.fillStyle = '#1c3f5c';
+  context.fill();
+  context.strokeStyle = '#6ea8d8';
+  context.lineWidth = 1.5;
+  context.stroke();
+  context.fillStyle = '#2a5d86';
+  context.fillRect(podX - 10, -8, 2.5, 16);
+  // Seat back behind the occupant, shoulders under the canopy.
+  context.fillStyle = '#122b40';
+  context.fillRect(podX - 3.5, -6, 3, 12);
+  context.fillStyle = '#245377';
+  context.fillRect(headX - 5, -5.5, 9, 11);
+  // Helmet with white rim and forward visor.
+  context.fillStyle = '#17334d';
+  context.beginPath();
+  context.arc(headX, 0, 4.4, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = '#e8f2fa';
+  context.lineWidth = 1.3;
+  context.stroke();
+  context.fillStyle = '#a9e7ff';
+  context.beginPath();
+  context.arc(headX + 1.4, 0, 2.7, -Math.PI * 0.42, Math.PI * 0.42);
+  context.fill();
+  // Comms light on the helmet's rear rim.
+  drawStatusLED(headX - 1.5, -3.4, '#ff8f45');
+  // Canopy glass with a glare line.
+  context.fillStyle = 'rgba(169, 231, 255, 0.16)';
+  context.beginPath();
+  context.ellipse(headX, 0, 7.2, 6.2, 0, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = 'rgba(232, 250, 255, 0.55)';
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(headX - 3.5, -3.6);
+  context.lineTo(headX + 3.8, -1.6);
+  context.stroke();
+  // Housing rivets.
+  drawRivets([[podX - 8.5, -7.5], [podX - 8.5, 7.5], [podX + 8.5, -7.5], [podX + 8.5, 7.5]], '#0e2130');
+}
+
 function drawRifle() {
-  // Rear counterweight housing.
-  fillPolygon([[-17, -4.5], [-10, -6], [-7, -4], [-7, 4], [-10, 6], [-17, 3]], '#5f778c');
-  context.fillStyle = '#3a4b59';
-  context.fillRect(-15, -3, 3, 6);
+  // Enclosed crew pod in the tail.
+  drawCrewPod(-24);
   // Armored receiver shroud with rivets and a panel seam.
   fillPolygon([[-13, -6], [0, -8], [7, -4], [7, 5], [-4, 7], [-13, 3]], '#d7e5f2');
   drawRivets([[-8, -5.5], [3, -7], [3, 5.5]], '#8fa9bd');
@@ -2145,11 +2251,10 @@ function drawRifle() {
 }
 
 function drawCannon() {
-  // Counterweight block behind the breech.
+  // Enclosed crew pod behind the breech.
+  drawCrewPod(-26);
   context.fillStyle = '#16344e';
-  context.fillRect(-17, -8, 8, 16);
-  context.fillStyle = '#2a4d6d';
-  context.fillRect(-15, -6, 4, 12);
+  context.fillRect(-15, -10, 7, 20);
   // Breech housing.
   context.fillStyle = '#1e4567';
   context.fillRect(-9, -12, 28, 24);
@@ -2181,6 +2286,8 @@ function drawCannon() {
 }
 
 function drawMachineGun() {
+  // Enclosed crew pod in the tail.
+  drawCrewPod(-18);
   // Receiver housing.
   context.fillStyle = '#245377';
   context.fillRect(-7, -13, 28, 26);
@@ -2225,10 +2332,8 @@ function drawMachineGun() {
 }
 
 function drawSniper() {
-  // Recoil counterweight at the rear.
-  fillPolygon([[-22, -4], [-16, -5.5], [-13, -3.5], [-13, 3.5], [-16, 5], [-22.5, 2.5]], '#5f778c');
-  context.fillStyle = '#3a4b59';
-  context.fillRect(-20, -2.5, 3, 5);
+  // Enclosed crew pod in the tail.
+  drawCrewPod(-26);
   // Receiver and heavy barrel shroud with rib lines.
   fillPolygon([[-16, -5], [-4, -8], [7, -5], [9, 4], [-7, 6], [-16, 2]], '#d9e9f5');
   context.fillStyle = '#f4f8fc';
@@ -2277,12 +2382,12 @@ function drawLaser() {
   const pulse = (Math.sin(performance.now() * 0.008) + 1) / 2;
   const element = activeElement();
 
-  // Capacitor bank at the rear: three glowing charge cells.
+  // Crew pod at the rear, with live charge cells on its connector.
+  drawCrewPod(-26);
   context.fillStyle = '#16344e';
-  context.fillRect(-18, -7, 8, 14);
-  drawStatusLED(-14, -3.5, element.color);
-  drawStatusLED(-14, 0, element.color);
-  drawStatusLED(-14, 3.5, element.color);
+  context.fillRect(-16, -8, 6, 16);
+  drawStatusLED(-13, -3, element.color);
+  drawStatusLED(-13, 3, element.color);
   fillPolygon([[-12, -7], [4, -11], [15, -7], [15, 8], [1, 11], [-12, 5]], '#1e4567');
   // Power conduit from the capacitors into the core.
   context.strokeStyle = '#3aa9ff';
@@ -2356,56 +2461,6 @@ function drawEquippedWeapon() {
   }
 }
 
-function drawGunner() {
-  // The operator turns with the aim line, breathing subtly, braced against
-  // the weapon's recoil. Drawn after the gun so they lean over its rear the
-  // way a gunner does when sighting down the barrel.
-  const sway = Math.sin(performance.now() * 0.0021) * 0.8;
-  context.save();
-  context.rotate(player.angle);
-  context.translate(-gunRecoil * 1.4, sway);
-
-  // Backpack and life-support rig.
-  fillPolygon([[-31, -5], [-27, -6.5], [-25, -4], [-25, 4], [-27, 5.5], [-31, 4]], '#1c3f5c');
-  context.fillStyle = '#123047';
-  context.fillRect(-30, -2.5, 2.5, 5);
-
-  // Torso with armored shoulders.
-  fillPolygon([[-25, -4.5], [-17, -6.5], [-14, -4], [-14, 4], [-17, 6.5], [-25, 4.5]], '#2a5d86');
-  fillPolygon([[-17.5, -8], [-14.5, -6], [-14.5, -3], [-18, -4.5]], '#1c3f5c');
-  fillPolygon([[-17.5, 8], [-14.5, 6], [-14.5, 3], [-18, 4.5]], '#1c3f5c');
-
-  // Arms reaching forward onto the weapon's grip.
-  context.strokeStyle = '#2a5d86';
-  context.lineWidth = 3.4;
-  context.lineCap = 'round';
-  context.beginPath();
-  context.moveTo(-15, -5);
-  context.quadraticCurveTo(-8, -6.5, -1, -3.5);
-  context.stroke();
-  context.beginPath();
-  context.moveTo(-15, 5);
-  context.quadraticCurveTo(-6, 7.5, 2, 3.5);
-  context.stroke();
-
-  // Helmet with a visor facing the direction of fire.
-  context.fillStyle = '#17334d';
-  context.beginPath();
-  context.arc(-11, 0, 5.4, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = '#e8f2fa';
-  context.lineWidth = 1.4;
-  context.stroke();
-  context.fillStyle = '#a9e7ff';
-  context.beginPath();
-  context.arc(-9.4, 0, 3, -Math.PI * 0.42, Math.PI * 0.42);
-  context.fill();
-  // Comms light on the helmet's rear rim.
-  drawStatusLED(-13, -3.8, '#ff8f45');
-
-  context.restore();
-}
-
 function drawPlayer() {
   context.save();
   context.translate(player.x, player.y);
@@ -2437,18 +2492,12 @@ function drawPlayer() {
   drawEquippedWeapon();
   context.restore();
 
-  // Turret ring under the gun, then the operator leaning over the rear.
+  // Turret ring under the gun swing arc.
   context.strokeStyle = 'rgba(143, 182, 213, 0.5)';
   context.lineWidth = 1.6;
   context.beginPath();
   context.arc(0, 1, 10.5, 0, Math.PI * 2);
   context.stroke();
-
-  context.save();
-  context.rotate(player.angle);
-  if (Math.cos(player.angle) < 0) context.scale(1, -1);
-  drawGunner();
-  context.restore();
 
   context.restore();
 }
@@ -2641,6 +2690,17 @@ function drawEnemy(enemy) {
     context.restore();
   }
 
+  // Optional health bar above damaged enemies.
+  if (settings.enemyHealthBars && enemy.health < enemy.maxHealth) {
+    const barWidth = radius * 2 + 10;
+    const barY = -radius - 12;
+    const healthFraction = Math.max(0, enemy.health) / Math.max(1, enemy.maxHealth);
+    context.fillStyle = 'rgba(8, 13, 10, 0.78)';
+    context.fillRect(-barWidth / 2 - 1, barY - 1, barWidth + 2, 6);
+    context.fillStyle = healthFraction > 0.5 ? '#58d68d' : healthFraction > 0.25 ? '#ffd166' : '#ff6b6b';
+    context.fillRect(-barWidth / 2, barY, barWidth * healthFraction, 4);
+  }
+
   context.restore();
 }
 
@@ -2685,8 +2745,22 @@ function render() {
   drawSpaceBackground();
 
   context.save();
-  if (screenShake > 0) {
+  if (screenShake > 0 && settings.screenShake) {
     context.translate((Math.random() - 0.5) * screenShake, (Math.random() - 0.5) * screenShake);
+  }
+
+  // Optional aiming guide from the gun to the current aim point.
+  if (settings.aimGuide && state === 'playing') {
+    context.save();
+    context.strokeStyle = 'rgba(88, 214, 141, 0.45)';
+    context.lineWidth = 1;
+    context.setLineDash([6, 8]);
+    context.beginPath();
+    context.moveTo(player.x, player.y);
+    context.lineTo(aim.x, aim.y);
+    context.stroke();
+    context.setLineDash([]);
+    context.restore();
   }
 
   drawBase();
@@ -2868,7 +2942,9 @@ window.addEventListener('keydown', (event) => {
   }
 
   if (event.code === 'KeyM' && !event.repeat) {
-    gameAudio.toggleMute();
+    settings.sound = !gameAudio.toggleMute();
+    saveSettings();
+    optionControls.sound.checked = settings.sound;
   }
 
   if (event.code === 'KeyE' && !event.repeat) {
@@ -2889,9 +2965,26 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden && state === 'playing') togglePause(true);
 });
 
+let fpsSmoothed = 0;
+let fpsUpdateTimer = 0;
+
 function gameLoop(timestamp) {
-  const deltaTime = Math.min((timestamp - lastTime) / 1000, 0.033);
+  const rawDelta = (timestamp - lastTime) / 1000;
+  const deltaTime = Math.min(rawDelta, 0.033);
   lastTime = timestamp;
+  if (rawDelta > 0) {
+    fpsSmoothed = fpsSmoothed * 0.9 + (1 / Math.max(rawDelta, 0.0005)) * 0.1;
+  }
+  fpsUpdateTimer -= deltaTime;
+  if (settings.showFps) {
+    if (fpsUpdateTimer <= 0) {
+      fpsUpdateTimer = 0.4;
+      fpsReadout.textContent = `FPS ${Math.round(fpsSmoothed)}`;
+    }
+    fpsReadout.hidden = false;
+  } else {
+    fpsReadout.hidden = true;
+  }
   update(deltaTime);
   render();
   requestAnimationFrame(gameLoop);
@@ -2960,6 +3053,47 @@ if (installButton) {
 // supabase-schema.sql). Everything here degrades gracefully: unconfigured or
 // offline, the game stays fully playable and just hides the cloud features.
 
+const optionsOverlay = document.querySelector('#options-overlay');
+const optionsCloseButton = document.querySelector('#options-close-button');
+const optionsButton = document.querySelector('#options-button');
+const pauseOptionsButton = document.querySelector('#pause-options-button');
+const optionControls = {
+  sound: document.querySelector('#opt-sound'),
+  enemyHealthBars: document.querySelector('#opt-health-bars'),
+  screenShake: document.querySelector('#opt-screen-shake'),
+  aimGuide: document.querySelector('#opt-aim-guide'),
+  showFps: document.querySelector('#opt-fps')
+};
+
+function syncOptionsControls() {
+  optionControls.sound.checked = settings.sound;
+  optionControls.enemyHealthBars.checked = settings.enemyHealthBars;
+  optionControls.screenShake.checked = settings.screenShake;
+  optionControls.aimGuide.checked = settings.aimGuide;
+  optionControls.showFps.checked = settings.showFps;
+}
+
+function openOptionsOverlay() {
+  closeCloudOverlay(leaderboardOverlay);
+  closeCloudOverlay(accountOverlay);
+  syncOptionsControls();
+  openCloudOverlay(optionsOverlay);
+}
+
+for (const [key, input] of Object.entries(optionControls)) {
+  input.addEventListener('change', () => {
+    settings[key] = input.checked;
+    saveSettings();
+    if (key === 'sound') gameAudio.setMuted(!input.checked);
+  });
+}
+optionsButton.addEventListener('click', openOptionsOverlay);
+pauseOptionsButton.addEventListener('click', openOptionsOverlay);
+optionsCloseButton.addEventListener('click', () => closeCloudOverlay(optionsOverlay));
+
+// Apply the saved sound preference at startup.
+gameAudio.setMuted(!settings.sound);
+
 const accountOverlay = document.querySelector('#account-overlay');
 const accountSignedInView = document.querySelector('#account-signed-in-view');
 const accountSignedOutView = document.querySelector('#account-signed-out-view');
@@ -2997,7 +3131,7 @@ let pendingScore = null;
 let leaderboardLoadToken = 0;
 
 function cloudOverlayIsOpen() {
-  return !accountOverlay.hidden || !leaderboardOverlay.hidden;
+  return !accountOverlay.hidden || !leaderboardOverlay.hidden || !optionsOverlay.hidden;
 }
 
 function openCloudOverlay(overlay) {
@@ -3028,6 +3162,7 @@ window.addEventListener('keydown', (event) => {
     event.preventDefault();
     if (!accountOverlay.hidden) closeCloudOverlay(accountOverlay);
     if (!leaderboardOverlay.hidden) closeCloudOverlay(leaderboardOverlay);
+    if (!optionsOverlay.hidden) closeCloudOverlay(optionsOverlay);
     return;
   }
   if (isField) return;
