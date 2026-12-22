@@ -2069,25 +2069,100 @@ function fillPolygon(points, color) {
   context.fill();
 }
 
+// ---- Shared weapon detail helpers -------------------------------------------
+//
+// These keep the gun art hardware-grounded the way real and fictional CIWS
+// designs read: counterweight housings at the rear, armored shrouds with
+// thermal vents, and small status lights instead of flat single-shape guns.
+
+function drawVents(x, y, count, spacing, width, height, color) {
+  context.fillStyle = color;
+  for (let index = 0; index < count; index += 1) {
+    context.fillRect(x + index * spacing, y, width, height);
+  }
+}
+
+function drawRivets(points, color) {
+  context.fillStyle = color;
+  for (const point of points) {
+    context.beginPath();
+    context.arc(point[0], point[1], 1.1, 0, Math.PI * 2);
+    context.fill();
+  }
+}
+
+function drawStatusLED(x, y, color) {
+  context.save();
+  context.shadowColor = color;
+  context.shadowBlur = 6;
+  context.fillStyle = color;
+  context.beginPath();
+  context.arc(x, y, 1.6, 0, Math.PI * 2);
+  context.fill();
+  context.restore();
+}
+
+function drawMuzzleBrake(muzzleX, halfWidth, prongLength, bodyWidth, bodyColor) {
+  context.fillStyle = bodyColor;
+  // Side prongs like a real compensator/muzzle brake.
+  context.fillRect(muzzleX, -halfWidth - prongLength, 3, 5);
+  context.fillRect(muzzleX, halfWidth + prongLength - 5, 3, 5);
+  // Slotted brake face.
+  context.fillStyle = '#17334d';
+  context.fillRect(muzzleX + 3, -halfWidth, 2, halfWidth * 2);
+}
+
 function drawRifle() {
+  // Rear counterweight housing.
+  fillPolygon([[-17, -4.5], [-10, -6], [-7, -4], [-7, 4], [-10, 6], [-17, 3]], '#5f778c');
+  context.fillStyle = '#3a4b59';
+  context.fillRect(-15, -3, 3, 6);
+  // Armored receiver shroud with rivets and a panel seam.
   fillPolygon([[-13, -6], [0, -8], [7, -4], [7, 5], [-4, 7], [-13, 3]], '#d7e5f2');
+  drawRivets([[-8, -5.5], [3, -7], [3, 5.5]], '#8fa9bd');
+  // Barrel block and heat shroud.
   context.fillStyle = '#f4f8fc';
   context.fillRect(1, -6, 27, 12);
   context.fillStyle = '#ffffff';
   context.fillRect(7, -9, 22, 3);
   context.fillRect(25, -3, 23, 6);
+  // Thermal vents along the shroud.
+  drawVents(11, -1.5, 4, 4, 2, 3, '#9db7c9');
+  // Ejection port.
+  context.fillStyle = '#17334d';
+  context.fillRect(9, 2.5, 8, 2);
+  // Front sight and muzzle.
   context.fillStyle = '#ffffff';
   context.fillRect(45, -4, 5, 8);
   context.fillStyle = '#17334d';
   context.fillRect(48, -2, 2, 4);
+  // Forward grip and angled magazine.
   fillPolygon([[11, 5], [23, 5], [20, 15], [13, 14]], '#2e6ea6');
   context.fillStyle = '#1d4f7a';
   context.fillRect(5, -3, 12, 3);
+  // Charge status light.
+  drawStatusLED(-2, -1, '#31c971');
 }
 
 function drawCannon() {
+  // Counterweight block behind the breech.
+  context.fillStyle = '#16344e';
+  context.fillRect(-17, -8, 8, 16);
+  context.fillStyle = '#2a4d6d';
+  context.fillRect(-15, -6, 4, 12);
+  // Breech housing.
   context.fillStyle = '#1e4567';
   context.fillRect(-9, -12, 28, 24);
+  // Barrel feeding drum on the rear deck.
+  context.beginPath();
+  context.arc(2, 0, 6, 0, Math.PI * 2);
+  context.fillStyle = '#0f2a40';
+  context.fill();
+  context.strokeStyle = '#7d9fb8';
+  context.lineWidth = 1.2;
+  context.stroke();
+  drawRivets([[-4, -9], [-4, 9], [17, -11], [17, 11]], '#0e2130');
+  // Armored shroud.
   fillPolygon([[8, -13], [28, -10], [33, -6], [33, 6], [28, 10], [8, 13]], '#d9e9f5');
   context.fillStyle = '#f5fafc';
   context.fillRect(25, -10, 27, 20);
@@ -2098,50 +2173,96 @@ function drawCannon() {
   context.fillRect(49, -14, 9, 28);
   context.fillStyle = '#17334d';
   context.fillRect(56, -8, 3, 16);
+  drawMuzzleBrake(53, 8, 3, 24, '#245377');
   context.fillStyle = '#80caff';
   context.fillRect(34, -6, 13, 4);
+  // Hydraulic recoil cylinder glint.
+  drawStatusLED(37, -8, '#31b5ff');
 }
 
 function drawMachineGun() {
+  // Receiver housing.
   context.fillStyle = '#245377';
   context.fillRect(-7, -13, 28, 26);
+  // Belt feed drum on the rear deck.
+  context.beginPath();
+  context.arc(-2, 0, 5.5, 0, Math.PI * 2);
+  context.fillStyle = '#0f2a40';
+  context.fill();
+  context.strokeStyle = '#7d9fb8';
+  context.lineWidth = 1.2;
+  context.stroke();
+  // Twin barrel shrouds with cooling slots.
   context.fillStyle = '#d9e9f5';
   context.fillRect(13, -11, 11, 22);
   context.fillStyle = '#f4f8fc';
   context.fillRect(20, -10, 33, 5);
   context.fillRect(20, 5, 33, 5);
+  drawVents(24, -8.5, 5, 5.5, 2, 1.4, '#9db7c9');
+  drawVents(24, 7.1, 5, 5.5, 2, 1.4, '#9db7c9');
+  // Flash hiders: pronged, like a real compensator.
   context.fillStyle = '#ffffff';
   context.fillRect(49, -11, 7, 7);
   context.fillRect(49, 4, 7, 7);
   context.fillStyle = '#17334d';
   context.fillRect(54, -9, 3, 3);
   context.fillRect(54, 6, 3, 3);
+  drawMuzzleBrake(52.5, 7, 2, 14, '#f4f8fc');
+  // Ammunition box feeding the gun.
+  fillPolygon([[-14, 12], [-2, 14], [-2, 20], [-14, 17]], '#123047');
+  context.fillStyle = '#1c3f5c';
+  context.fillRect(-13, 13.5, 10, 2);
+  // Belt of linked rounds leading into the receiver.
+  fillPolygon([[-2, 14], [14, 12], [14, 15.5], [-2, 18]], '#2a6da4');
+  drawVents(0, 14.5, 4, 3.5, 1.6, 2, '#0f2a40');
+  // Spent-casing hopper above the feed.
   context.fillStyle = '#2a6da4';
   context.fillRect(5, 12, 17, 8);
   context.fillStyle = '#ffffff';
   context.fillRect(23, -7, 20, 2);
   context.fillRect(23, 5, 20, 2);
+  drawStatusLED(4, -10, '#ffd166');
 }
 
 function drawSniper() {
+  // Recoil counterweight at the rear.
+  fillPolygon([[-22, -4], [-16, -5.5], [-13, -3.5], [-13, 3.5], [-16, 5], [-22.5, 2.5]], '#5f778c');
+  context.fillStyle = '#3a4b59';
+  context.fillRect(-20, -2.5, 3, 5);
+  // Receiver and heavy barrel shroud with rib lines.
   fillPolygon([[-16, -5], [-4, -8], [7, -5], [9, 4], [-7, 6], [-16, 2]], '#d9e9f5');
   context.fillStyle = '#f4f8fc';
   context.fillRect(1, -5, 29, 10);
+  context.strokeStyle = '#c4d7e4';
+  context.lineWidth = 1;
+  context.beginPath();
+  for (const ribX of [30, 36, 42, 48, 54]) {
+    context.moveTo(ribX, -2.5);
+    context.lineTo(ribX, 2.5);
+  }
+  context.stroke();
   context.fillStyle = '#ffffff';
   context.fillRect(26, -2.5, 44, 5);
   context.fillStyle = '#ffffff';
   context.fillRect(66, -4, 8, 8);
+  drawMuzzleBrake(69, 2.5, 2.5, 8, '#ffffff');
   context.fillStyle = '#17334d';
   context.fillRect(72, -2, 3, 4);
+  // Barrel rails.
   context.fillStyle = '#245377';
   context.fillRect(6, -9, 31, 3);
   context.fillRect(12, -10, 4, 6);
   context.fillRect(29, -10, 4, 6);
+  // Large scope with twin lens glints.
   context.fillStyle = '#3b9bd5';
   context.fillRect(9, -16, 26, 6);
   context.fillStyle = '#a9e7ff';
   context.fillRect(32, -15, 5, 4);
+  context.fillStyle = '#e8f8ff';
+  context.fillRect(9.5, -15, 2.5, 4);
   fillPolygon([[11, 4], [21, 4], [19, 11], [13, 11]], '#2a6da4');
+  drawStatusLED(37, -7.5, '#31b5ff');
+  // Bipod.
   context.strokeStyle = '#a9c3d8';
   context.lineWidth = 2;
   context.beginPath();
@@ -2156,7 +2277,20 @@ function drawLaser() {
   const pulse = (Math.sin(performance.now() * 0.008) + 1) / 2;
   const element = activeElement();
 
+  // Capacitor bank at the rear: three glowing charge cells.
+  context.fillStyle = '#16344e';
+  context.fillRect(-18, -7, 8, 14);
+  drawStatusLED(-14, -3.5, element.color);
+  drawStatusLED(-14, 0, element.color);
+  drawStatusLED(-14, 3.5, element.color);
   fillPolygon([[-12, -7], [4, -11], [15, -7], [15, 8], [1, 11], [-12, 5]], '#1e4567');
+  // Power conduit from the capacitors into the core.
+  context.strokeStyle = '#3aa9ff';
+  context.lineWidth = 1.3;
+  context.beginPath();
+  context.moveTo(-10, 0);
+  context.lineTo(-2, 0);
+  context.stroke();
   fillPolygon([[5, -11], [25, -12], [38, -7], [41, 0], [38, 8], [24, 12], [5, 10]], '#edf6fb');
   context.strokeStyle = '#73bfff';
   context.lineWidth = 1.5;
@@ -2170,6 +2304,8 @@ function drawLaser() {
   context.fillStyle = '#5b9dd2';
   context.fillRect(31, -2, 7, 1.5);
   context.fillRect(31, 1, 7, 1.5);
+  // Charging coils spaced along the upper rail.
+  drawVents(9, -9.5, 3, 6, 3.4, 1.8, '#8fd0ff');
   fillPolygon([[36, -7], [48, -6], [55, -3], [55, 3], [48, 6], [36, 7]], '#2a6da4');
 
   context.save();
@@ -2196,6 +2332,12 @@ function drawLaser() {
   context.beginPath();
   context.arc(23, 0, 9, -Math.PI * 0.75, Math.PI * 0.75);
   context.stroke();
+  // Focusing rings around the emitter.
+  context.strokeStyle = 'rgba(143, 208, 255, 0.55)';
+  context.lineWidth = 1;
+  context.beginPath();
+  context.arc(49, 0, 8.5, -Math.PI * 0.55, Math.PI * 0.55);
+  context.stroke();
 }
 
 function drawEquippedWeapon() {
@@ -2212,6 +2354,56 @@ function drawEquippedWeapon() {
   } else {
     drawRifle();
   }
+}
+
+function drawGunner() {
+  // The operator turns with the aim line, breathing subtly, braced against
+  // the weapon's recoil. Drawn after the gun so they lean over its rear the
+  // way a gunner does when sighting down the barrel.
+  const sway = Math.sin(performance.now() * 0.0021) * 0.8;
+  context.save();
+  context.rotate(player.angle);
+  context.translate(-gunRecoil * 1.4, sway);
+
+  // Backpack and life-support rig.
+  fillPolygon([[-31, -5], [-27, -6.5], [-25, -4], [-25, 4], [-27, 5.5], [-31, 4]], '#1c3f5c');
+  context.fillStyle = '#123047';
+  context.fillRect(-30, -2.5, 2.5, 5);
+
+  // Torso with armored shoulders.
+  fillPolygon([[-25, -4.5], [-17, -6.5], [-14, -4], [-14, 4], [-17, 6.5], [-25, 4.5]], '#2a5d86');
+  fillPolygon([[-17.5, -8], [-14.5, -6], [-14.5, -3], [-18, -4.5]], '#1c3f5c');
+  fillPolygon([[-17.5, 8], [-14.5, 6], [-14.5, 3], [-18, 4.5]], '#1c3f5c');
+
+  // Arms reaching forward onto the weapon's grip.
+  context.strokeStyle = '#2a5d86';
+  context.lineWidth = 3.4;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(-15, -5);
+  context.quadraticCurveTo(-8, -6.5, -1, -3.5);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(-15, 5);
+  context.quadraticCurveTo(-6, 7.5, 2, 3.5);
+  context.stroke();
+
+  // Helmet with a visor facing the direction of fire.
+  context.fillStyle = '#17334d';
+  context.beginPath();
+  context.arc(-11, 0, 5.4, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = '#e8f2fa';
+  context.lineWidth = 1.4;
+  context.stroke();
+  context.fillStyle = '#a9e7ff';
+  context.beginPath();
+  context.arc(-9.4, 0, 3, -Math.PI * 0.42, Math.PI * 0.42);
+  context.fill();
+  // Comms light on the helmet's rear rim.
+  drawStatusLED(-13, -3.8, '#ff8f45');
+
+  context.restore();
 }
 
 function drawPlayer() {
@@ -2244,6 +2436,20 @@ function drawPlayer() {
   context.translate(-gunRecoil * 5, 0);
   drawEquippedWeapon();
   context.restore();
+
+  // Turret ring under the gun, then the operator leaning over the rear.
+  context.strokeStyle = 'rgba(143, 182, 213, 0.5)';
+  context.lineWidth = 1.6;
+  context.beginPath();
+  context.arc(0, 1, 10.5, 0, Math.PI * 2);
+  context.stroke();
+
+  context.save();
+  context.rotate(player.angle);
+  if (Math.cos(player.angle) < 0) context.scale(1, -1);
+  drawGunner();
+  context.restore();
+
   context.restore();
 }
 
