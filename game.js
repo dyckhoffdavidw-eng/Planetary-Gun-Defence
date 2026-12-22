@@ -11,9 +11,7 @@ const xpText = document.querySelector('#xp-text');
 const xpFill = document.querySelector('#xp-fill');
 const healthText = document.querySelector('#health-text');
 const healthFill = document.querySelector('#health-fill');
-const shieldHud = document.querySelector('#shield-hud');
-const shieldText = document.querySelector('#shield-text');
-const shieldFill = document.querySelector('#shield-fill');
+const healthTrack = document.querySelector('#health-track');
 const pauseButton = document.querySelector('#pause-button');
 const menuOverlay = document.querySelector('#menu-overlay');
 const pauseOverlay = document.querySelector('#pause-overlay');
@@ -26,9 +24,7 @@ const nextWaveButton = document.querySelector('#next-wave-button');
 const pauseArmoryButton = document.querySelector('#pause-armory-button');
 const repairCostText = document.querySelector('#repair-cost');
 const repairButton = document.querySelector('#repair-button');
-const gunBranches = document.querySelector('#gun-branches');
-const baseBranches = document.querySelector('#base-branches');
-const shieldBranches = document.querySelector('#shield-branches');
+const skillLayout = document.querySelector('#skill-layout');
 const projectileBranches = document.querySelector('#projectile-branches');
 const laserBranches = document.querySelector('#laser-branches');
 const weaponGrid = document.querySelector('#weapon-grid');
@@ -79,6 +75,13 @@ const SHIELD_CAPACITY_PER_RANK = 25;
 const SHIELD_REGEN_PER_RANK = 3;
 const SHIELD_REGEN_DELAY = 3; // seconds without a base hit before the shield reboots
 const SHIELD_DEFLECT_PER_RANK = 0.04;
+const SHIELD_RX = 138; // stop boundary of the shield bubble (x half-axis)
+const SHIELD_RY = 85;  // stop boundary of the shield bubble (y half-axis)
+const SHIELD_CONTACT_MARGIN = 4;
+const THORNS_DAMAGE_PER_RANK = 12;
+const BULWARK_REDUCTION_PER_RANK = 0.05;
+const SIDE_TURRET_RANGE = 420;
+const SIDE_TURRET_COOLDOWN = 1.1;
 const skillRankNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 // ---- Player options ----------------------------------------------------------
@@ -88,6 +91,7 @@ const skillRankNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX
 const SETTINGS_STORE_KEY = 'pgd-settings';
 const settings = {
   sound: true,
+  showBaseBar: true,
   enemyHealthBars: true,
   screenShake: true,
   aimGuide: false,
@@ -273,6 +277,8 @@ const skillDefinitions = [
   ...defineSkillBranch('shield-capacity', 'shield', 'Shield capacity', 'shieldCap', 'Aegis Core', '+25 shield capacity'),
   ...defineSkillBranch('shield-recharge', 'shield', 'Recharge', 'shieldRecharge', 'Reboot Pulse', '+3 shield regen / second after a hit'),
   ...defineSkillBranch('shield-deflect', 'shield', 'Deflection', 'shieldDeflect', 'Deflector', '+4% damage resistance while the shield holds'),
+  ...defineSkillBranch('shield-thorns', 'shield', 'Thorns', 'thorns', 'Spiked Plating', '+12 damage reflected to attackers'),
+  ...defineSkillBranch('shield-bulwark', 'shield', 'Damage reduction', 'bulwark', 'Bulwark', '+5% damage resistance'),
 
   // Projectile tech: 5 branches with 10 ranks each
   ...defineSkillBranch('projectile-multi', 'projectile', 'Split shot', 'multishot', 'Split Shot', '+1 projectile per split'),
@@ -285,8 +291,7 @@ const skillDefinitions = [
   ...defineSkillBranch('laser-penetration', 'laser', 'Penetration', 'laserPenetration', 'Phase Piercer', '+1 target per beam; 20% damage falloff'),
   ...defineSkillBranch('laser-multi', 'laser', 'Multi laser', 'multiLaser', 'Split Emitter', '+1 beam; secondary beams deal 45% damage')
 ];
-const skillLevels = { damage: 0, rate: 0, singleShot: 0, critChance: 0, critAmount: 0, plating: 0, engineering: 0, shieldCap: 0, shieldRecharge: 0, shieldDeflect: 0, multishot: 0, bounce: 0, bounceRange: 0, explosiveRounds: 0, distance: 0, laserPenetration: 0, multiLaser: 0 };
-const skillNodes = new Map();
+const skillLevels = { damage: 0, rate: 0, singleShot: 0, critChance: 0, critAmount: 0, plating: 0, engineering: 0, shieldCap: 0, shieldRecharge: 0, shieldDeflect: 0, thorns: 0, bulwark: 0, multishot: 0, bounce: 0, bounceRange: 0, explosiveRounds: 0, distance: 0, laserPenetration: 0, multiLaser: 0 };
 const weaponDefinitions = [
   { id: 'rifle', name: 'Rifle', icon: '●', cost: 0, requiredLevel: 1, description: 'Balanced single-shot rifle. Uses every projectile skill.', damageMultiplier: 1, rateMultiplier: 1, speed: 700, projectiles: 1, splash: 0, pierce: 1, radius: 4 },
   { id: 'cannon', name: 'Cannon', icon: '◉', cost: 100, requiredLevel: 5, description: 'Explosive splash damage and heavy shells, but slow firing.', damageMultiplier: 3.5, rateMultiplier: 0.38, speed: 520, projectiles: 1, splash: 70, pierce: 1, radius: 7 },
@@ -343,9 +348,9 @@ const NO_ELEMENT = {
   id: 'none',
   name: 'None',
   icon: '○',
-  color: '#a0aaa3',
-  rgb: '160, 170, 163',
-  core: '#edf5ef',
+  color: '#7cff4f',
+  rgb: '124, 255, 79',
+  core: '#e8ffd0',
   tag: 'No infusion',
   stat: 'None',
   cost: 0,
@@ -385,6 +390,9 @@ let bossSpawned = false;
 let baseHealth = BASE_HEALTH;
 let baseShield = 0;
 let shieldRegenDelayTimer = 0;
+let leftTurret = { aimAngle: Math.PI, cooldown: 0 };
+let rightTurret = { aimAngle: 0, cooldown: 0 };
+let turretBullets = [];
 let enemies = [];
 let pendingSplits = [];
 let bullets = [];
@@ -513,7 +521,7 @@ function shieldRegenRate() {
 
 function baseDamageReduction() {
   const deflect = baseShield > 0 ? skillLevels.shieldDeflect * SHIELD_DEFLECT_PER_RANK : 0;
-  return Math.min(1, skillLevels.engineering * 0.08 + deflect);
+  return Math.min(1, skillLevels.engineering * 0.08 + skillLevels.bulwark * BULWARK_REDUCTION_PER_RANK + deflect);
 }
 
 function waveRepairAmount() {
@@ -585,13 +593,7 @@ function updateHUD() {
   healthText.textContent = `${Math.ceil(baseHealth)} / ${maxBaseHealth()}`;
   healthFill.style.width = `${baseHealth / maxBaseHealth() * 100}%`;
   healthFill.style.background = baseHealth <= 30 ? '#ff6b6b' : '#58d68d';
-  if (maxShield() > 0) {
-    shieldHud.hidden = false;
-    shieldText.textContent = `${Math.ceil(baseShield)} / ${maxShield()}`;
-    shieldFill.style.width = `${(Math.max(0, baseShield) / maxShield()) * 100}%`;
-  } else {
-    shieldHud.hidden = true;
-  }
+  healthTrack.hidden = !settings.showBaseBar;
   updateStatsWindow();
 }
 
@@ -613,6 +615,9 @@ function startGame() {
   bossSpawned = false;
   baseHealth = BASE_HEALTH;
   baseShield = 0;
+  leftTurret = { aimAngle: Math.PI, cooldown: 0 };
+  rightTurret = { aimAngle: 0, cooldown: 0 };
+  turretBullets = [];
   currentWeapon = 'rifle';
   currentElement = 'none';
   lightningArcs = [];
@@ -1030,13 +1035,108 @@ function updateEnemyProjectiles(deltaTime) {
     projectile.y += projectile.vy * deltaTime;
     projectile.life -= deltaTime;
 
-    const reachedBase = projectile.y >= height - 58 && Math.abs(projectile.x - width / 2) <= 104;
+    const hitCenterX = projectile.x - width / 2;
+    const hitCenterY = projectile.y - (height - 36);
+    const hitShield = maxShield() > 0 && baseShield > 0
+      && (hitCenterX / SHIELD_RX) ** 2 + (hitCenterY / SHIELD_RY) ** 2 <= 1;
+    const reachedBase = hitShield
+      || (projectile.y >= height - 58 && Math.abs(projectile.x - width / 2) <= 104);
     if (reachedBase) {
       enemyProjectiles.splice(index, 1);
       damageBase({ damage: projectile.damage }, projectile.x, projectile.y);
       if (state !== 'playing') return;
     } else if (projectile.life <= 0 || projectile.x < -40 || projectile.x > width + 40 || projectile.y > height + 40) {
       enemyProjectiles.splice(index, 1);
+    }
+  }
+}
+
+// Side weapon mounts: compact auto-turrets on the deck pods, one per side.
+// They chip away at enemies on their own half and scale lightly with gun level.
+function sideTurretDamage() {
+  return 2 + (gunLevel - 1) * 0.5;
+}
+
+function updateSideTurrets(deltaTime) {
+  const turretY = height - 18;
+  const configs = [
+    { turret: leftTurret, side: -1 },
+    { turret: rightTurret, side: 1 }
+  ];
+  for (const config of configs) {
+    const turret = config.turret;
+    const side = config.side;
+    const turretX = width / 2 + side * 71;
+    let target = null;
+    let targetDistance = SIDE_TURRET_RANGE;
+    for (const enemy of enemies) {
+      if ((enemy.x - turretX) * side < -enemy.radius) continue;
+      const separation = Math.hypot(enemy.x - turretX, enemy.y - turretY);
+      if (separation < targetDistance) {
+        targetDistance = separation;
+        target = enemy;
+      }
+    }
+    if (target) {
+      const desired = Math.atan2(target.y - turretY, target.x - turretX);
+      turret.aimAngle = desired;
+      turret.cooldown -= deltaTime;
+      if (turret.cooldown <= 0) {
+        turret.cooldown = SIDE_TURRET_COOLDOWN;
+        const speed = 520;
+        const muzzleX = turretX + Math.cos(desired) * 16;
+        const muzzleY = turretY + Math.sin(desired) * 16;
+        turretBullets.push({
+          x: muzzleX,
+          y: muzzleY,
+          previousX: muzzleX,
+          previousY: muzzleY,
+          vx: Math.cos(desired) * speed,
+          vy: Math.sin(desired) * speed,
+          damage: sideTurretDamage(),
+          life: 3
+        });
+        addParticles(muzzleX, muzzleY, '#7cff4f', 2, 34);
+      }
+    } else {
+      turret.cooldown = Math.max(0, turret.cooldown - deltaTime);
+      const rest = side < 0 ? Math.PI : 0;
+      const turn = ((rest - turret.aimAngle + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+      turret.aimAngle += turn * Math.min(1, deltaTime * 3);
+    }
+  }
+}
+
+function updateTurretBullets(deltaTime) {
+  for (let index = turretBullets.length - 1; index >= 0; index -= 1) {
+    const shot = turretBullets[index];
+    shot.previousX = shot.x;
+    shot.previousY = shot.y;
+    shot.x += shot.vx * deltaTime;
+    shot.y += shot.vy * deltaTime;
+    shot.life -= deltaTime;
+
+    let consumed = false;
+    for (let enemyIndex = enemies.length - 1; enemyIndex >= 0; enemyIndex -= 1) {
+      const enemy = enemies[enemyIndex];
+      const hitDistanceSquared = pointSegmentDistanceSquared(
+        enemy.x,
+        enemy.y,
+        shot.previousX,
+        shot.previousY,
+        shot.x,
+        shot.y
+      );
+      if (hitDistanceSquared <= (enemy.radius + 3) ** 2) {
+        enemy.health -= shot.damage;
+        addParticles(shot.x, shot.y, '#7cff4f', 4, 55);
+        if (enemy.health <= 0) defeatEnemy(enemyIndex, enemy);
+        consumed = true;
+        break;
+      }
+    }
+    if (consumed || shot.life <= 0 || shot.x < -40 || shot.x > width + 40 || shot.y < -40 || shot.y > height + 40) {
+      turretBullets.splice(index, 1);
     }
   }
 }
@@ -1223,8 +1323,21 @@ function damageBase(enemy, hitX = enemy.x, hitY = enemy.y) {
   baseHealth = Math.max(0, baseHealth - damageToHealth);
   addParticles(hitX, hitY, '#ff6b6b', 12, 130);
   screenShake = 8;
+  applyThorns(enemy);
   updateHUD();
   if (baseHealth <= 0) endGame();
+}
+
+// Thorns: attackers that strike the base or shield take reflected damage.
+function applyThorns(enemy) {
+  if (skillLevels.thorns <= 0 || state !== 'playing') return;
+  if (!enemy || typeof enemy.id !== 'number') return;
+  const amount = Math.round(THORNS_DAMAGE_PER_RANK * skillLevels.thorns * skillEffectScale());
+  const index = enemies.findIndex((candidate) => candidate.id === enemy.id);
+  if (index < 0) return;
+  enemies[index].health -= amount;
+  addParticles(enemy.x, enemy.y, '#ffd166', 6, 70);
+  if (enemies[index].health <= 0) defeatEnemy(index, enemies[index]);
 }
 
 function endGame() {
@@ -1322,6 +1435,8 @@ function setArmoryTab(tab) {
   weaponsPanel.hidden = tab !== 'weapons';
   elementsPanel.hidden = tab !== 'elements';
   skillsPanel.hidden = tab !== 'skills';
+  // The skill tree view holds 19 branches; trade the big headline for rows.
+  upgradeEyebrow.classList.toggle('is-hidden-on-small', tab === 'skills');
   for (const button of armoryTabs) {
     const active = button.dataset.armoryTab === tab;
     button.classList.toggle('is-active', active);
@@ -1428,41 +1543,73 @@ function selectWeapon(weaponId) {
   updateUpgradeUI();
 }
 
+const TREE_GROUPS = [
+  { tree: 'gun', label: 'Gunnery', hint: '10 ranks per branch · Shared weapon skills' },
+  { tree: 'base', label: 'Base', hint: '10 ranks per branch · Defense systems' },
+  { tree: 'shield', label: 'Shield tech', hint: '10 ranks per branch · Energy defenses' },
+  { tree: 'projectile', label: 'Projectile tech', hint: '10 ranks per branch · Rifles, cannons, machine guns, snipers' },
+  { tree: 'laser', label: 'Laser tech', hint: '10 ranks per branch · Penetration and multiple beams' }
+];
+let skillNodeCells = new Map();
+let skillBranchStatus = new Map();
+
 function buildSkillTrees() {
-  const trees = [
-    { container: gunBranches, tree: 'gun', branches: ['Damage', 'Fire rate', 'Single shot', 'Crit chance', 'Crit amount'] },
-    { container: baseBranches, tree: 'base', branches: ['Plating', 'Engineering'] },
-    { container: shieldBranches, tree: 'shield', branches: ['Shield capacity', 'Recharge', 'Deflection'] },
-    { container: projectileBranches, tree: 'projectile', branches: ['Split shot', 'Bounce shot', 'Bounce range', 'Explosive rounds', 'Damage / meter'] },
-    { container: laserBranches, tree: 'laser', branches: ['Penetration', 'Multi laser'] }
-  ];
+  skillLayout.textContent = '';
+  skillNodeCells = new Map();
+  skillBranchStatus = new Map();
+  for (const group of TREE_GROUPS) {
+    const branchNames = [];
+    for (const skill of skillDefinitions) {
+      if (skill.tree === group.tree && !branchNames.includes(skill.branch)) {
+        branchNames.push(skill.branch);
+      }
+    }
+    if (branchNames.length === 0) continue;
 
-  for (const tree of trees) {
-    for (const branchName of tree.branches) {
-      const branch = document.createElement('div');
-      branch.className = 'skill-branch';
-      const heading = document.createElement('h4');
-      heading.textContent = branchName;
-      branch.appendChild(heading);
+    const head = document.createElement('div');
+    head.className = 'skill-group-head';
+    const label = document.createElement('strong');
+    label.textContent = group.label;
+    const hint = document.createElement('span');
+    hint.textContent = group.hint;
+    head.append(label, hint);
 
-      for (const skill of skillDefinitions.filter((item) => item.tree === tree.tree && item.branch === branchName)) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'skill-node';
-        button.dataset.skill = skill.id;
-        button.innerHTML = `
-          <span class="skill-rank">Rank ${skill.rank}</span>
-          <strong>${skill.name}</strong>
-          <span class="skill-description">${skill.description}</span>
-          <span class="skill-cost">${skill.cost} gold</span>
-        `;
-        button.addEventListener('click', () => buySkill(skill.id));
-        skillNodes.set(skill.id, button);
-        branch.appendChild(button);
+    const rows = document.createElement('div');
+    rows.className = 'skill-group-rows';
+    for (const branchName of branchNames) {
+      const branchSkills = skillDefinitions.filter((item) => item.tree === group.tree && item.branch === branchName);
+      const row = document.createElement('div');
+      row.className = 'skill-row';
+
+      const nameCell = document.createElement('div');
+      nameCell.className = 'skill-row-name';
+      const nameText = document.createElement('strong');
+      nameText.textContent = branchName;
+      const rankText = document.createElement('span');
+      rankText.className = 'skill-row-status';
+      nameCell.append(nameText, rankText);
+      skillBranchStatus.set(branchSkills[0].stat, rankText);
+
+      const cells = document.createElement('div');
+      cells.className = 'skill-cells';
+      for (const skill of branchSkills) {
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'skill-cell';
+        cell.dataset.skill = skill.id;
+        cell.textContent = skillRankNumerals[skill.rank - 1];
+        const weaponNote = skill.tree === 'laser' ? ' (needs the Laser equipped)' : '';
+        cell.title = `${skill.name} — ${skill.description}${weaponNote} · ${skill.cost} gold`;
+        cell.addEventListener('click', () => buySkill(skill.id));
+        skillNodeCells.set(skill.id, cell);
+        cells.append(cell);
       }
 
-      tree.container.appendChild(branch);
+      row.append(nameCell, cells);
+      rows.append(row);
     }
+
+    skillLayout.append(head, rows);
   }
 }
 
@@ -1482,7 +1629,7 @@ function updateUpgradeUI() {
   repairButton.disabled = baseHealth >= maxBaseHealth() || credits < 20;
 
   for (const skill of skillDefinitions) {
-    const button = skillNodes.get(skill.id);
+    const cell = skillNodeCells.get(skill.id);
     const currentLevel = skillLevels[skill.stat];
     const owned = currentLevel >= skill.rank;
     const locked = currentLevel < skill.rank - 1;
@@ -1490,14 +1637,26 @@ function updateUpgradeUI() {
     const weaponLocked = !owned && skill.tree === 'laser' && currentWeapon !== 'laser';
     const unaffordable = !owned && !locked && !pathLock && !weaponLocked && credits < skill.cost;
 
-    button.disabled = owned || locked || Boolean(pathLock) || weaponLocked || unaffordable;
-    button.classList.toggle('is-owned', owned);
-    button.classList.toggle('is-locked', locked || Boolean(pathLock) || weaponLocked);
-    button.classList.toggle('is-unaffordable', unaffordable);
-    button.setAttribute('aria-pressed', String(owned));
-    button.querySelector('.skill-cost').textContent = owned
-      ? 'Owned'
-      : weaponLocked ? 'Equip Laser' : pathLock ? `Locked by ${pathLock}` : locked ? `Requires rank ${skill.rank - 1}` : `${skill.cost} gold`;
+    cell.disabled = owned || locked || Boolean(pathLock) || weaponLocked || unaffordable;
+    cell.classList.toggle('is-owned', owned);
+    cell.classList.toggle('is-locked', locked || Boolean(pathLock) || weaponLocked);
+    cell.classList.toggle('is-next', !owned && !locked && !pathLock && !weaponLocked && currentLevel === skill.rank - 1);
+    cell.classList.toggle('is-unaffordable', unaffordable);
+    cell.setAttribute('aria-pressed', String(owned));
+  }
+
+  for (const [stat, statusElement] of skillBranchStatus) {
+    const nextSkill = skillDefinitions.find((item) => item.stat === stat && item.rank === skillLevels[stat] + 1);
+    if (!nextSkill) {
+      statusElement.textContent = 'All ranks owned';
+      continue;
+    }
+    const pathLock = skillPathLock(nextSkill);
+    statusElement.textContent = pathLock
+      ? `Locked by ${pathLock}`
+      : nextSkill.tree === 'laser' && currentWeapon !== 'laser'
+        ? 'Equip the Laser'
+        : `Rank ${nextSkill.rank} · ${nextSkill.cost} gold`;
   }
 }
 
@@ -1628,11 +1787,34 @@ function update(deltaTime) {
     if (enemy.type === 'healer') updateHealer(enemy, deltaTime);
 
     const inRangedPosition = enemy.type === 'ranged' && distance <= enemy.attackRange;
+    // While the deflector holds, ground enemies halt at its edge and batter
+    // it instead of reaching the base.
+    const shieldHolds = maxShield() > 0 && baseShield > 0;
+    let atShieldEdge = false;
+    if (shieldHolds) {
+      const baseCX = width / 2;
+      const baseCY = height - 36;
+      const separationX = enemy.x - baseCX;
+      const separationY = enemy.y - baseCY;
+      const separation = Math.max(1, Math.hypot(separationX, separationY));
+      const dirX = separationX / separation;
+      const dirY = separationY / separation;
+      // Distance along the approach direction to the bubble's boundary.
+      const edgeDistance = 1 / Math.hypot(dirX / SHIELD_RX, dirY / SHIELD_RY);
+      atShieldEdge = separation - enemy.radius <= edgeDistance + SHIELD_CONTACT_MARGIN;
+    }
     if (inRangedPosition) {
       enemy.abilityCooldown -= deltaTime;
       if (enemy.abilityCooldown <= 0) {
         fireEnemyProjectile(enemy);
         enemy.abilityCooldown = 2.2;
+      }
+    } else if (atShieldEdge) {
+      enemy.abilityCooldown -= deltaTime;
+      if (enemy.abilityCooldown <= 0) {
+        enemy.abilityCooldown = 1.4;
+        damageBase(enemy, enemy.x, enemy.y);
+        if (state !== 'playing') return;
       }
     } else if (distance <= 42 + enemy.radius || distance <= step) {
       enemies.splice(index, 1);
@@ -1645,6 +1827,8 @@ function update(deltaTime) {
   }
 
   updateEnemyProjectiles(deltaTime);
+  updateSideTurrets(deltaTime);
+  updateTurretBullets(deltaTime);
   if (state !== 'playing') return;
 
   for (let bulletIndex = bullets.length - 1; bulletIndex >= 0; bulletIndex -= 1) {
@@ -2005,8 +2189,8 @@ function drawBase() {
     context.restore();
   }
 
-  // Rear communications and radar equipment.
-  context.strokeStyle = '#ffffff';
+  // Rear communications and radar equipment on black masts.
+  context.strokeStyle = '#464f45';
   context.lineWidth = 3;
   context.beginPath();
   context.moveTo(baseX - 67, baseY + 5);
@@ -2022,96 +2206,176 @@ function drawBase() {
   context.moveTo(baseX - 77, baseY - 18);
   context.lineTo(baseX - 57, baseY - 18);
   context.stroke();
-  context.fillStyle = statusColor;
+  context.fillStyle = '#7cff4f';
   context.beginPath();
   context.arc(baseX + 70, baseY - 25, 2.5 + pulse, 0, Math.PI * 2);
   context.fill();
 
-  // Angled armored chassis.
+  // Angled armored chassis: obsidian plating with an acid-green edge.
   fillPolygon([
-    [baseX - 99, baseY + 14], [baseX - 88, baseY + 3], [baseX - 51, baseY - 3],
-    [baseX + 51, baseY - 3], [baseX + 88, baseY + 3], [baseX + 99, baseY + 14],
-    [baseX + 91, baseY + 34], [baseX - 91, baseY + 34]
-  ], '#ffffff');
-  context.strokeStyle = '#3aa9ff';
+    [baseX - 115, baseY + 14], [baseX - 100, baseY + 2], [baseX - 51, baseY - 5],
+    [baseX + 51, baseY - 5], [baseX + 100, baseY + 2], [baseX + 115, baseY + 14],
+    [baseX + 106, baseY + 36], [baseX - 106, baseY + 36]
+  ], '#07090b');
+  context.strokeStyle = '#1f2a22';
   context.lineWidth = 1.5;
-  context.shadowColor = '#31b5ff';
+  context.stroke();
+  context.save();
+  context.strokeStyle = 'rgba(124, 255, 79, 0.6)';
+  context.shadowColor = '#7cff4f';
+  context.shadowBlur = 8;
+  context.stroke();
+  context.restore();
+  // Aggressive corner blades.
+  fillPolygon([
+    [baseX - 115, baseY + 14], [baseX - 130, baseY + 26], [baseX - 106, baseY + 30]
+  ], '#07090b');
+  fillPolygon([
+    [baseX + 115, baseY + 14], [baseX + 130, baseY + 26], [baseX + 106, baseY + 30]
+  ], '#07090b');
+  // Panel seams across the deck.
+  context.strokeStyle = 'rgba(124, 255, 79, 0.14)';
+  context.lineWidth = 1;
+  context.beginPath();
+  context.moveTo(baseX - 60, baseY + 6);
+  context.lineTo(baseX - 52, baseY + 32);
+  context.moveTo(baseX + 60, baseY + 6);
+  context.lineTo(baseX + 52, baseY + 32);
+  context.moveTo(baseX - 104, baseY + 20);
+  context.lineTo(baseX + 104, baseY + 20);
+  context.stroke();
+
+  // Reinforced side pods with acid feed lines toward the turret.
+  fillPolygon([
+    [baseX - 105, baseY + 8], [baseX - 61, baseY + 2], [baseX - 49, baseY + 10],
+    [baseX - 53, baseY + 33], [baseX - 95, baseY + 33]
+  ], '#0d1114');
+  fillPolygon([
+    [baseX + 105, baseY + 8], [baseX + 61, baseY + 2], [baseX + 49, baseY + 10],
+    [baseX + 53, baseY + 33], [baseX + 95, baseY + 33]
+  ], '#0d1114');
+  context.strokeStyle = '#1c2420';
+  context.lineWidth = 1.2;
+  context.stroke();
+  context.save();
+  context.strokeStyle = 'rgba(124, 255, 79, 0.8)';
+  context.shadowColor = '#7cff4f';
   context.shadowBlur = 7;
+  context.lineWidth = 3;
+  context.setLineDash([9, 7]);
+  context.lineDashOffset = (performance.now() * -0.045) % 16;
+  context.beginPath();
+  context.moveTo(baseX - 97, baseY + 16);
+  context.lineTo(baseX - 44, baseY + 16);
+  context.moveTo(baseX + 97, baseY + 16);
+  context.lineTo(baseX + 44, baseY + 16);
   context.stroke();
-  context.shadowBlur = 0;
+  context.setLineDash([]);
+  context.restore();
 
-  // Reinforced side pods.
+  // Central command armor with a glowing reactor conduit.
   fillPolygon([
-    [baseX - 91, baseY + 9], [baseX - 61, baseY + 3], [baseX - 49, baseY + 10],
-    [baseX - 53, baseY + 31], [baseX - 88, baseY + 31]
-  ], '#ffffff');
-  fillPolygon([
-    [baseX + 91, baseY + 9], [baseX + 61, baseY + 3], [baseX + 49, baseY + 10],
-    [baseX + 53, baseY + 31], [baseX + 88, baseY + 31]
-  ], '#ffffff');
-
-  // Central command armor and roof rail.
-  fillPolygon([
-    [baseX - 51, baseY - 4], [baseX + 51, baseY - 4], [baseX + 58, baseY + 7],
-    [baseX + 48, baseY + 33], [baseX - 48, baseY + 33], [baseX - 58, baseY + 7]
-  ], '#ffffff');
-  context.strokeStyle = '#78c9ff';
+    [baseX - 51, baseY - 6], [baseX + 51, baseY - 6], [baseX + 58, baseY + 7],
+    [baseX + 48, baseY + 34], [baseX - 48, baseY + 34], [baseX - 58, baseY + 7]
+  ], '#101418');
+  context.strokeStyle = '#26302a';
+  context.lineWidth = 1.3;
   context.stroke();
-  context.fillStyle = '#238cff';
+  context.fillStyle = '#04060a';
   context.fillRect(baseX - 43, baseY + 1, 86, 7);
-  context.fillStyle = '#3aa9ff';
+  context.fillStyle = 'rgba(124, 255, 79, 0.9)';
   for (let index = 0; index < 6; index += 1) {
     context.fillRect(baseX - 38 + index * 15, baseY + 2, 8, 2);
   }
+  context.save();
+  context.shadowColor = '#7cff4f';
+  context.shadowBlur = 6 + pulse * 5;
+  context.fillStyle = 'rgba(160, 255, 100, 0.8)';
+  context.fillRect(baseX - 43, baseY + 6.5, 86, 1.4);
+  context.restore();
 
   // Military ventilation grilles.
-  context.fillStyle = '#238cff';
+  context.fillStyle = '#04060a';
   for (let index = 0; index < 4; index += 1) {
-    context.fillRect(baseX - 84 + index * 7, baseY + 17, 4, 10);
-    context.fillRect(baseX + 63 + index * 7, baseY + 17, 4, 10);
+    context.fillRect(baseX - 92 + index * 7, baseY + 19, 4, 10);
+    context.fillRect(baseX + 71 + index * 7, baseY + 19, 4, 10);
   }
+  context.fillStyle = 'rgba(124, 255, 79, 0.5)';
+  context.fillRect(baseX - 92, baseY + 23, 30, 1);
+  context.fillRect(baseX + 71, baseY + 23, 30, 1);
 
-  // Muted hazard chevrons on the armor shoulders.
+  // Hazard chevrons in acid yellow-green on the armor shoulders.
   for (let index = 0; index < 3; index += 1) {
-    const left = baseX - 83 + index * 9;
-    const right = baseX + 65 + index * 9;
-    fillPolygon([[left, baseY + 9], [left + 5, baseY + 8], [left + 9, baseY + 14], [left + 4, baseY + 15]], '#28bfff');
-    fillPolygon([[right, baseY + 8], [right + 5, baseY + 9], [right + 1, baseY + 15], [right - 4, baseY + 14]], '#28bfff');
+    const left = baseX - 96 + index * 9;
+    const right = baseX + 78 + index * 9;
+    fillPolygon([[left, baseY + 10], [left + 5, baseY + 9], [left + 9, baseY + 15], [left + 4, baseY + 16]], '#b6ff57');
+    fillPolygon([[right, baseY + 9], [right + 5, baseY + 10], [right + 1, baseY + 16], [right - 4, baseY + 15]], '#b6ff57');
   }
 
-  // Armored access hatch and illuminated status rail.
+  // Armored access hatch with warning rails.
   fillPolygon([
-    [baseX - 28, baseY + 12], [baseX + 28, baseY + 12], [baseX + 24, baseY + 31],
-    [baseX - 24, baseY + 31]
-  ], '#ffffff');
-  context.strokeStyle = '#3aa9ff';
+    [baseX - 28, baseY + 12], [baseX + 28, baseY + 12], [baseX + 24, baseY + 33],
+    [baseX - 24, baseY + 33]
+  ], '#04060a');
+  context.strokeStyle = '#1f2a22';
+  context.lineWidth = 1.3;
   context.stroke();
-  context.fillStyle = '#238cff';
+  context.fillStyle = '#111a12';
   context.fillRect(baseX - 18, baseY + 17, 36, 2);
   context.fillRect(baseX - 18, baseY + 28, 36, 2);
 
   context.save();
-  context.shadowColor = statusColor;
+  context.shadowColor = '#7cff4f';
   context.shadowBlur = 8 + pulse * 7;
-  context.fillStyle = statusColor;
+  context.fillStyle = '#7cff4f';
   context.fillRect(baseX - 38, baseY + 7, 76, 3);
-  context.fillRect(baseX - 91, baseY + 12, 5, 3);
-  context.fillRect(baseX + 86, baseY + 12, 5, 3);
+  context.fillRect(baseX - 106, baseY + 12, 5, 3);
+  context.fillRect(baseX + 101, baseY + 12, 5, 3);
+  context.restore();
+
+  // Side weapon mounts: compact auto-turrets facing outward.
+  context.save();
+  context.translate(baseX - 71, baseY + 26);
+  context.rotate(leftTurret.aimAngle);
+  context.fillStyle = '#10161a';
+  context.beginPath();
+  context.arc(0, 0, 7, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = '#7cff4f';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(15, 0);
+  context.stroke();
+  context.restore();
+  context.save();
+  context.translate(baseX + 71, baseY + 26);
+  context.rotate(rightTurret.aimAngle);
+  context.fillStyle = '#10161a';
+  context.beginPath();
+  context.arc(0, 0, 7, 0, Math.PI * 2);
+  context.fill();
+  context.strokeStyle = '#7cff4f';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(0, 0);
+  context.lineTo(15, 0);
+  context.stroke();
   context.restore();
 
   // Panel fasteners and identification markings.
-  context.fillStyle = '#ffffff';
+  context.fillStyle = '#7cff4f';
   for (const xOffset of [-45, 45]) {
     context.beginPath();
     context.arc(baseX + xOffset, baseY + 12, 1.7, 0, Math.PI * 2);
     context.fill();
   }
-  context.fillStyle = '#238cff';
+  context.fillStyle = '#5d6657';
   context.font = '700 7px system-ui';
   context.textAlign = 'center';
-  context.fillText('LL-01', baseX - 69, baseY + 31);
-  context.fillText('LL-01', baseX + 69, baseY + 31);
-  context.fillStyle = statusColor;
+  context.fillText('PGD-01', baseX - 69, baseY + 31);
+  context.fillText('PGD-01', baseX + 69, baseY + 31);
+  context.fillStyle = '#7cff4f';
   context.font = '800 8px system-ui';
   context.fillText('BASE', baseX, baseY + 26);
 
@@ -2172,173 +2436,131 @@ function drawMuzzleBrake(muzzleX, halfWidth, prongLength, bodyWidth, bodyColor) 
   context.fillRect(muzzleX + 3, -halfWidth, 2, halfWidth * 2);
 }
 
-function drawCrewPod(podX) {
-  // Enclosed armored crew pod built into the weapon's tail: the operator is
-  // part of the gun, riding inside its housing and recoiling with it.
-  const headX = podX + 2;
-  // Pod housing, armor-colored with a service stripe.
-  context.beginPath();
-  context.roundRect(podX - 11, -10, 22, 20, 6);
-  context.fillStyle = '#1c3f5c';
-  context.fill();
-  context.strokeStyle = '#6ea8d8';
-  context.lineWidth = 1.5;
-  context.stroke();
-  context.fillStyle = '#2a5d86';
-  context.fillRect(podX - 10, -8, 2.5, 16);
-  // Seat back behind the occupant, shoulders under the canopy.
-  context.fillStyle = '#122b40';
-  context.fillRect(podX - 3.5, -6, 3, 12);
-  context.fillStyle = '#245377';
-  context.fillRect(headX - 5, -5.5, 9, 11);
-  // Helmet with white rim and forward visor.
-  context.fillStyle = '#17334d';
-  context.beginPath();
-  context.arc(headX, 0, 4.4, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = '#e8f2fa';
-  context.lineWidth = 1.3;
-  context.stroke();
-  context.fillStyle = '#a9e7ff';
-  context.beginPath();
-  context.arc(headX + 1.4, 0, 2.7, -Math.PI * 0.42, Math.PI * 0.42);
-  context.fill();
-  // Comms light on the helmet's rear rim.
-  drawStatusLED(headX - 1.5, -3.4, '#ff8f45');
-  // Canopy glass with a glare line.
-  context.fillStyle = 'rgba(169, 231, 255, 0.16)';
-  context.beginPath();
-  context.ellipse(headX, 0, 7.2, 6.2, 0, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = 'rgba(232, 250, 255, 0.55)';
-  context.lineWidth = 1;
-  context.beginPath();
-  context.moveTo(headX - 3.5, -3.6);
-  context.lineTo(headX + 3.8, -1.6);
-  context.stroke();
-  // Housing rivets.
-  drawRivets([[podX - 8.5, -7.5], [podX - 8.5, 7.5], [podX + 8.5, -7.5], [podX + 8.5, 7.5]], '#0e2130');
-}
-
 function drawRifle() {
-  // Enclosed crew pod in the tail.
-  drawCrewPod(-24);
+  // Rear counterweight housing.
+  fillPolygon([[-17, -4.5], [-10, -6], [-7, -4], [-7, 4], [-10, 6], [-17, 3]], '#233026');
+  context.fillStyle = '#0f1512';
+  context.fillRect(-15, -3, 3, 6);
   // Armored receiver shroud with rivets and a panel seam.
-  fillPolygon([[-13, -6], [0, -8], [7, -4], [7, 5], [-4, 7], [-13, 3]], '#d7e5f2');
-  drawRivets([[-8, -5.5], [3, -7], [3, 5.5]], '#8fa9bd');
+  fillPolygon([[-13, -6], [0, -8], [7, -4], [7, 5], [-4, 7], [-13, 3]], '#141b17');
+  drawRivets([[-8, -5.5], [3, -7], [3, 5.5]], '#39513f');
   // Barrel block and heat shroud.
-  context.fillStyle = '#f4f8fc';
+  context.fillStyle = '#10161a';
   context.fillRect(1, -6, 27, 12);
-  context.fillStyle = '#ffffff';
+  context.fillStyle = '#1a231e';
   context.fillRect(7, -9, 22, 3);
   context.fillRect(25, -3, 23, 6);
   // Thermal vents along the shroud.
-  drawVents(11, -1.5, 4, 4, 2, 3, '#9db7c9');
+  drawVents(11, -1.5, 4, 4, 2, 3, 'rgba(124, 255, 79, 0.4)');
   // Ejection port.
-  context.fillStyle = '#17334d';
+  context.fillStyle = '#04060a';
   context.fillRect(9, 2.5, 8, 2);
   // Front sight and muzzle.
-  context.fillStyle = '#ffffff';
+  context.fillStyle = '#1a231e';
   context.fillRect(45, -4, 5, 8);
-  context.fillStyle = '#17334d';
+  context.fillStyle = '#04060a';
   context.fillRect(48, -2, 2, 4);
   // Forward grip and angled magazine.
-  fillPolygon([[11, 5], [23, 5], [20, 15], [13, 14]], '#2e6ea6');
-  context.fillStyle = '#1d4f7a';
+  fillPolygon([[11, 5], [23, 5], [20, 15], [13, 14]], '#18211b');
+  context.fillStyle = '#0f1512';
   context.fillRect(5, -3, 12, 3);
   // Charge status light.
-  drawStatusLED(-2, -1, '#31c971');
+  drawStatusLED(-2, -1, '#7cff4f');
 }
 
 function drawCannon() {
-  // Enclosed crew pod behind the breech.
-  drawCrewPod(-26);
-  context.fillStyle = '#16344e';
-  context.fillRect(-15, -10, 7, 20);
+  // Counterweight block behind the breech.
+  context.fillStyle = '#0f1512';
+  context.fillRect(-17, -8, 8, 16);
+  context.fillStyle = '#1c2620';
+  context.fillRect(-15, -6, 4, 12);
   // Breech housing.
-  context.fillStyle = '#1e4567';
+  context.fillStyle = '#121814';
   context.fillRect(-9, -12, 28, 24);
   // Barrel feeding drum on the rear deck.
   context.beginPath();
   context.arc(2, 0, 6, 0, Math.PI * 2);
-  context.fillStyle = '#0f2a40';
+  context.fillStyle = '#04060a';
   context.fill();
-  context.strokeStyle = '#7d9fb8';
+  context.strokeStyle = '#7cff4f';
   context.lineWidth = 1.2;
   context.stroke();
-  drawRivets([[-4, -9], [-4, 9], [17, -11], [17, 11]], '#0e2130');
+  drawRivets([[-4, -9], [-4, 9], [17, -11], [17, 11]], '#04060a');
   // Armored shroud.
-  fillPolygon([[8, -13], [28, -10], [33, -6], [33, 6], [28, 10], [8, 13]], '#d9e9f5');
-  context.fillStyle = '#f5fafc';
+  fillPolygon([[8, -13], [28, -10], [33, -6], [33, 6], [28, 10], [8, 13]], '#141b17');
+  context.fillStyle = '#10161a';
   context.fillRect(25, -10, 27, 20);
-  context.fillStyle = '#2c6da3';
+  context.fillStyle = '#1c2620';
   context.fillRect(29, -12, 7, 24);
   context.fillRect(42, -11, 5, 22);
-  context.fillStyle = '#ffffff';
+  context.fillStyle = '#1a231e';
   context.fillRect(49, -14, 9, 28);
-  context.fillStyle = '#17334d';
+  context.fillStyle = '#04060a';
   context.fillRect(56, -8, 3, 16);
-  drawMuzzleBrake(53, 8, 3, 24, '#245377');
-  context.fillStyle = '#80caff';
+  drawMuzzleBrake(53, 8, 3, 24, '#10161a');
+  context.fillStyle = 'rgba(124, 255, 79, 0.55)';
   context.fillRect(34, -6, 13, 4);
   // Hydraulic recoil cylinder glint.
-  drawStatusLED(37, -8, '#31b5ff');
+  drawStatusLED(37, -8, '#7cff4f');
 }
 
 function drawMachineGun() {
-  // Enclosed crew pod in the tail.
-  drawCrewPod(-18);
+  // Rear counterweight housing.
+  context.fillStyle = '#0f1512';
+  context.fillRect(-15, -9, 8, 18);
   // Receiver housing.
-  context.fillStyle = '#245377';
+  context.fillStyle = '#121814';
   context.fillRect(-7, -13, 28, 26);
   // Belt feed drum on the rear deck.
   context.beginPath();
   context.arc(-2, 0, 5.5, 0, Math.PI * 2);
-  context.fillStyle = '#0f2a40';
+  context.fillStyle = '#04060a';
   context.fill();
-  context.strokeStyle = '#7d9fb8';
+  context.strokeStyle = '#7cff4f';
   context.lineWidth = 1.2;
   context.stroke();
   // Twin barrel shrouds with cooling slots.
-  context.fillStyle = '#d9e9f5';
+  context.fillStyle = '#141b17';
   context.fillRect(13, -11, 11, 22);
-  context.fillStyle = '#f4f8fc';
+  context.fillStyle = '#10161a';
   context.fillRect(20, -10, 33, 5);
   context.fillRect(20, 5, 33, 5);
-  drawVents(24, -8.5, 5, 5.5, 2, 1.4, '#9db7c9');
-  drawVents(24, 7.1, 5, 5.5, 2, 1.4, '#9db7c9');
+  drawVents(24, -8.5, 5, 5.5, 2, 1.4, 'rgba(124, 255, 79, 0.4)');
+  drawVents(24, 7.1, 5, 5.5, 2, 1.4, 'rgba(124, 255, 79, 0.4)');
   // Flash hiders: pronged, like a real compensator.
-  context.fillStyle = '#ffffff';
+  context.fillStyle = '#1a231e';
   context.fillRect(49, -11, 7, 7);
   context.fillRect(49, 4, 7, 7);
-  context.fillStyle = '#17334d';
+  context.fillStyle = '#04060a';
   context.fillRect(54, -9, 3, 3);
   context.fillRect(54, 6, 3, 3);
-  drawMuzzleBrake(52.5, 7, 2, 14, '#f4f8fc');
+  drawMuzzleBrake(52.5, 7, 2, 14, '#10161a');
   // Ammunition box feeding the gun.
-  fillPolygon([[-14, 12], [-2, 14], [-2, 20], [-14, 17]], '#123047');
-  context.fillStyle = '#1c3f5c';
+  fillPolygon([[-14, 12], [-2, 14], [-2, 20], [-14, 17]], '#10161a');
+  context.fillStyle = '#1c2620';
   context.fillRect(-13, 13.5, 10, 2);
   // Belt of linked rounds leading into the receiver.
-  fillPolygon([[-2, 14], [14, 12], [14, 15.5], [-2, 18]], '#2a6da4');
-  drawVents(0, 14.5, 4, 3.5, 1.6, 2, '#0f2a40');
+  fillPolygon([[-2, 14], [14, 12], [14, 15.5], [-2, 18]], '#18211b');
+  drawVents(0, 14.5, 4, 3.5, 1.6, 2, 'rgba(124, 255, 79, 0.5)');
   // Spent-casing hopper above the feed.
-  context.fillStyle = '#2a6da4';
+  context.fillStyle = '#18211b';
   context.fillRect(5, 12, 17, 8);
-  context.fillStyle = '#ffffff';
+  context.fillStyle = 'rgba(124, 255, 79, 0.35)';
   context.fillRect(23, -7, 20, 2);
   context.fillRect(23, 5, 20, 2);
-  drawStatusLED(4, -10, '#ffd166');
+  drawStatusLED(4, -10, '#b6ff57');
 }
 
 function drawSniper() {
-  // Enclosed crew pod in the tail.
-  drawCrewPod(-26);
+  // Recoil counterweight at the rear.
+  fillPolygon([[-22, -4], [-16, -5.5], [-13, -3.5], [-13, 3.5], [-16, 5], [-22.5, 2.5]], '#233026');
+  context.fillStyle = '#0f1512';
+  context.fillRect(-20, -2.5, 3, 5);
   // Receiver and heavy barrel shroud with rib lines.
-  fillPolygon([[-16, -5], [-4, -8], [7, -5], [9, 4], [-7, 6], [-16, 2]], '#d9e9f5');
-  context.fillStyle = '#f4f8fc';
+  fillPolygon([[-16, -5], [-4, -8], [7, -5], [9, 4], [-7, 6], [-16, 2]], '#141b17');
+  context.fillStyle = '#10161a';
   context.fillRect(1, -5, 29, 10);
-  context.strokeStyle = '#c4d7e4';
+  context.strokeStyle = 'rgba(124, 255, 79, 0.2)';
   context.lineWidth = 1;
   context.beginPath();
   for (const ribX of [30, 36, 42, 48, 54]) {
@@ -2346,29 +2568,29 @@ function drawSniper() {
     context.lineTo(ribX, 2.5);
   }
   context.stroke();
-  context.fillStyle = '#ffffff';
+  context.fillStyle = '#1a231e';
   context.fillRect(26, -2.5, 44, 5);
-  context.fillStyle = '#ffffff';
+  context.fillStyle = '#1a231e';
   context.fillRect(66, -4, 8, 8);
-  drawMuzzleBrake(69, 2.5, 2.5, 8, '#ffffff');
-  context.fillStyle = '#17334d';
+  drawMuzzleBrake(69, 2.5, 2.5, 8, '#10161a');
+  context.fillStyle = '#04060a';
   context.fillRect(72, -2, 3, 4);
   // Barrel rails.
-  context.fillStyle = '#245377';
+  context.fillStyle = '#121814';
   context.fillRect(6, -9, 31, 3);
   context.fillRect(12, -10, 4, 6);
   context.fillRect(29, -10, 4, 6);
   // Large scope with twin lens glints.
-  context.fillStyle = '#3b9bd5';
+  context.fillStyle = '#0f1512';
   context.fillRect(9, -16, 26, 6);
-  context.fillStyle = '#a9e7ff';
+  context.fillStyle = '#7cff4f';
   context.fillRect(32, -15, 5, 4);
-  context.fillStyle = '#e8f8ff';
+  context.fillStyle = '#e8ffd0';
   context.fillRect(9.5, -15, 2.5, 4);
-  fillPolygon([[11, 4], [21, 4], [19, 11], [13, 11]], '#2a6da4');
-  drawStatusLED(37, -7.5, '#31b5ff');
+  fillPolygon([[11, 4], [21, 4], [19, 11], [13, 11]], '#18211b');
+  drawStatusLED(37, -7.5, '#7cff4f');
   // Bipod.
-  context.strokeStyle = '#a9c3d8';
+  context.strokeStyle = '#39513f';
   context.lineWidth = 2;
   context.beginPath();
   context.moveTo(44, 3);
@@ -2382,36 +2604,36 @@ function drawLaser() {
   const pulse = (Math.sin(performance.now() * 0.008) + 1) / 2;
   const element = activeElement();
 
-  // Crew pod at the rear, with live charge cells on its connector.
-  drawCrewPod(-26);
-  context.fillStyle = '#16344e';
-  context.fillRect(-16, -8, 6, 16);
-  drawStatusLED(-13, -3, element.color);
-  drawStatusLED(-13, 3, element.color);
-  fillPolygon([[-12, -7], [4, -11], [15, -7], [15, 8], [1, 11], [-12, 5]], '#1e4567');
+  // Capacitor bank at the rear: three glowing charge cells.
+  context.fillStyle = '#0f1512';
+  context.fillRect(-18, -7, 8, 14);
+  drawStatusLED(-14, -3.5, element.color);
+  drawStatusLED(-14, 0, element.color);
+  drawStatusLED(-14, 3.5, element.color);
+  fillPolygon([[-12, -7], [4, -11], [15, -7], [15, 8], [1, 11], [-12, 5]], '#121814');
   // Power conduit from the capacitors into the core.
-  context.strokeStyle = '#3aa9ff';
+  context.strokeStyle = '#7cff4f';
   context.lineWidth = 1.3;
   context.beginPath();
   context.moveTo(-10, 0);
   context.lineTo(-2, 0);
   context.stroke();
-  fillPolygon([[5, -11], [25, -12], [38, -7], [41, 0], [38, 8], [24, 12], [5, 10]], '#edf6fb');
-  context.strokeStyle = '#73bfff';
+  fillPolygon([[5, -11], [25, -12], [38, -7], [41, 0], [38, 8], [24, 12], [5, 10]], '#141b17');
+  context.strokeStyle = 'rgba(124, 255, 79, 0.6)';
   context.lineWidth = 1.5;
   context.beginPath();
   context.moveTo(10, -8);
   context.lineTo(26, -9);
   context.lineTo(35, -5);
   context.stroke();
-  context.fillStyle = '#17334d';
+  context.fillStyle = '#04060a';
   context.fillRect(30, -4, 10, 8);
-  context.fillStyle = '#5b9dd2';
+  context.fillStyle = '#2c4250';
   context.fillRect(31, -2, 7, 1.5);
   context.fillRect(31, 1, 7, 1.5);
   // Charging coils spaced along the upper rail.
-  drawVents(9, -9.5, 3, 6, 3.4, 1.8, '#8fd0ff');
-  fillPolygon([[36, -7], [48, -6], [55, -3], [55, 3], [48, 6], [36, 7]], '#2a6da4');
+  drawVents(9, -9.5, 3, 6, 3.4, 1.8, 'rgba(124, 255, 79, 0.5)');
+  fillPolygon([[36, -7], [48, -6], [55, -3], [55, 3], [48, 6], [36, 7]], '#18211b');
 
   context.save();
   context.shadowColor = element.color;
@@ -2422,10 +2644,10 @@ function drawLaser() {
   context.fillRect(51, -2, 11, 4);
 
   const coreGradient = context.createRadialGradient(23, 0, 1, 23, 0, 8);
-  coreGradient.addColorStop(0, '#ffffff');
+  coreGradient.addColorStop(0, '#f4ffe9');
   coreGradient.addColorStop(0.35, element.core);
   coreGradient.addColorStop(0.7, element.color);
-  coreGradient.addColorStop(1, '#25647c');
+  coreGradient.addColorStop(1, '#12300f');
   context.fillStyle = coreGradient;
   context.beginPath();
   context.arc(23, 0, 7 + pulse * 0.6, 0, Math.PI * 2);
@@ -2438,7 +2660,7 @@ function drawLaser() {
   context.arc(23, 0, 9, -Math.PI * 0.75, Math.PI * 0.75);
   context.stroke();
   // Focusing rings around the emitter.
-  context.strokeStyle = 'rgba(143, 208, 255, 0.55)';
+  context.strokeStyle = 'rgba(124, 255, 79, 0.55)';
   context.lineWidth = 1;
   context.beginPath();
   context.arc(49, 0, 8.5, -Math.PI * 0.55, Math.PI * 0.55);
@@ -2470,15 +2692,31 @@ function drawPlayer() {
   context.beginPath();
   context.ellipse(0, 23, 29, 7, 0, 0, Math.PI * 2);
   context.fill();
-  fillPolygon([[-26, 24], [-20, 5], [20, 5], [26, 24]], '#173b5c');
-  context.strokeStyle = '#6ea8d8';
+  fillPolygon([[-26, 24], [-20, 5], [20, 5], [26, 24]], '#0d1114');
+  context.strokeStyle = '#26302a';
   context.lineWidth = 1.5;
   context.stroke();
-  context.fillStyle = '#eef6fb';
+  context.fillStyle = '#04060a';
   context.fillRect(-18, 6, 36, 13);
-  context.fillStyle = '#3b96dc';
+  // Acid feed lines pumping toward the turret on top of the pedestal.
+  context.save();
+  context.strokeStyle = 'rgba(124, 255, 79, 0.85)';
+  context.shadowColor = '#7cff4f';
+  context.shadowBlur = 7;
+  context.lineWidth = 2.5;
+  context.setLineDash([6, 5]);
+  context.lineDashOffset = (-performance.now() * 0.05) % 11;
+  context.beginPath();
+  context.moveTo(-19, 15);
+  context.quadraticCurveTo(-8, 13, 0, 5);
+  context.moveTo(19, 15);
+  context.quadraticCurveTo(8, 13, 0, 5);
+  context.stroke();
+  context.setLineDash([]);
+  context.restore();
+  context.fillStyle = 'rgba(124, 255, 79, 0.55)';
   context.fillRect(-22, 20, 44, 4);
-  context.fillStyle = '#a9d9f5';
+  context.fillStyle = '#111a12';
   context.fillRect(-12, 9, 24, 3);
 
   // Turret behavior: the barrel swings out toward the aim direction and keeps
@@ -2800,11 +3038,15 @@ function render() {
 
   for (const bullet of bullets) {
     const element = elementDefinition(bullet.element);
-    const fallbackColor = bullet.kind === 'cannon' ? '#ffb454' : bullet.kind === 'sniper' ? '#d9ffe5' : '#ffd166';
+    // Uninfused shots are lime plasma; elemental infusions keep their colors.
+    const fallbackColor = bullet.kind === 'cannon' ? '#8fff3f' : bullet.kind === 'sniper' ? '#c6ff66' : '#7cff4f';
     context.save();
     if (element) {
       context.shadowColor = element.color;
       context.shadowBlur = 10;
+    } else {
+      context.shadowColor = '#54e01e';
+      context.shadowBlur = 9;
     }
     context.strokeStyle = bullet.critical ? '#ff8ef2' : element ? element.color : fallbackColor;
     context.lineWidth = bullet.kind === 'cannon' ? 6 : bullet.kind === 'sniper' ? 2 : 3;
@@ -2813,8 +3055,8 @@ function render() {
     context.lineTo(bullet.x - bullet.vx * 0.012, bullet.y - bullet.vy * 0.012);
     context.stroke();
 
-    if (bullet.kind === 'cannon' || element) {
-      context.fillStyle = element ? element.core : '#ffb454';
+    if (bullet.kind === 'cannon' || element || true) {
+      context.fillStyle = element ? element.core : '#e8ffd0';
       context.beginPath();
       context.arc(bullet.x, bullet.y, bullet.kind === 'cannon' ? bullet.radius : Math.max(2, bullet.radius * 0.65), 0, Math.PI * 2);
       context.fill();
@@ -2835,16 +3077,25 @@ function render() {
     context.fill();
   }
 
+  for (const shot of turretBullets) {
+    context.save();
+    context.shadowColor = '#54e01e';
+    context.shadowBlur = 9;
+    context.strokeStyle = '#7cff4f';
+    context.lineWidth = 2.5;
+    context.beginPath();
+    context.moveTo(shot.x, shot.y);
+    context.lineTo(shot.x - shot.vx * 0.01, shot.y - shot.vy * 0.01);
+    context.stroke();
+    context.fillStyle = '#e8ffd0';
+    context.beginPath();
+    context.arc(shot.x, shot.y, 1.8, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
   for (const enemy of enemies) {
     drawEnemy(enemy);
-
-    if (enemy.type === 'boss' || enemy.health < enemy.maxHealth) {
-      const barWidth = enemy.radius * 2;
-      context.fillStyle = '#351717';
-      context.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 9, barWidth, 4);
-      context.fillStyle = '#8ee6ae';
-      context.fillRect(enemy.x - enemy.radius, enemy.y - enemy.radius - 9, barWidth * Math.max(0, enemy.health / enemy.maxHealth), 4);
-    }
   }
 
   drawLightningArcs();
@@ -3059,6 +3310,7 @@ const optionsButton = document.querySelector('#options-button');
 const pauseOptionsButton = document.querySelector('#pause-options-button');
 const optionControls = {
   sound: document.querySelector('#opt-sound'),
+  showBaseBar: document.querySelector('#opt-base-bar'),
   enemyHealthBars: document.querySelector('#opt-health-bars'),
   screenShake: document.querySelector('#opt-screen-shake'),
   aimGuide: document.querySelector('#opt-aim-guide'),
@@ -3067,6 +3319,7 @@ const optionControls = {
 
 function syncOptionsControls() {
   optionControls.sound.checked = settings.sound;
+  optionControls.showBaseBar.checked = settings.showBaseBar;
   optionControls.enemyHealthBars.checked = settings.enemyHealthBars;
   optionControls.screenShake.checked = settings.screenShake;
   optionControls.aimGuide.checked = settings.aimGuide;
