@@ -7,10 +7,10 @@ A browser and Windows desktop base-defence game set against a real NASA/Webb dee
 - **Browser:** send https://dyckhoffdavidw-eng.github.io/Planetary-Gun-Defence/ — no download or installation required.
 - **Mobile (Android & iOS):** open the browser link above on the phone, then tap **Install app** on Android, or **Share → Add to Home Screen** on iPhone/iPad. The game launches fullscreen with its own icon and works offline. Served over HTTPS with a strict Content-Security-Policy and a same-origin service worker.
 - **Windows:** two installers in each release:
-  - **Recommended:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.1/Planetary-Gun-Defence-Setup-1.6.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
-  - **No-install option:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.1/Planetary-Gun-Defence-1.6.0-win.zip — extract anywhere and double-click `Planetary Gun Defence.exe`. Runs without installing anything or needing Node.js/Electron.
+  - **Recommended:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.2/Planetary-Gun-Defence-Setup-1.6.0.exe — one-click installer, no admin rights needed (installs into the user profile). Unsigned, so Windows SmartScreen may warn on the first run.
+  - **No-install option:** https://github.com/dyckhoffdavidw-eng/Planetary-Gun-Defence/releases/download/v1.6.2/Planetary-Gun-Defence-1.6.0-win.zip — extract anywhere and double-click `Planetary Gun Defence.exe`. Runs without installing anything or needing Node.js/Electron.
 
-## Sign in & global leaderboard (v1.6.1)
+## Sign in & global leaderboard (v1.6.2)
 
 Players can create a free account (email + password) and compete on a global leaderboard. Your best run — the highest wave reached and kills in that wave — is saved to your account automatically when a run ends, and never lowered by later runs.
 
@@ -31,9 +31,19 @@ That key is public by design: it only grants read access to the board and is pro
 
 This uses no npm packages — `cloud.js` is a small REST client that works under the strict CSP in the browser, PWA, and Electron builds. Email auto-confirmation can be turned off in Supabase (Authentication → Providers → Email) so sign-ups are immediate; otherwise new accounts must confirm by email first.
 
-## The gunner and the weapons (v1.6.1)
+## The crew pod and the weapons (v1.6.2)
 
-A helmeted operator now mans the gun: they turn with the aim line, breathe with an idle sway, brace when the weapon kicks, and grip the rear housing from above like a real turret gunner. Every weapon was redrawn with hardware-grounded military/CIWS details — counterweight housings, armored shrouds with thermal vents, rivets, panel seams, ammunition drums and belts, pronged muzzle brakes, status lights, and (for the Laser) glowing capacitor cells — so each of the five weapons reads as one mechanical system instead of a simple barrel.
+The operator is built into the gun itself: an enclosed armored crew pod in each weapon's tail carries a helmeted, visored occupant under a glare-lined canopy (v1.6.2). The pod is part of the weapon, so it turns and recoils with the gun — no separate figure. The weapons themselves (v1.6.2) are drawn with hardware-grounded military/CIWS details — counterweight housings, armored shrouds with thermal vents, rivets, panel seams, ammunition drums and belts, pronged muzzle brakes, status lights, and (for the Laser) glowing charge cells — so each of the five weapons reads as one mechanical system instead of a simple barrel.
+
+## Player options (v1.6.2)
+
+An **Options** button in the header (and on the pause menu) opens the systems console. Every option applies immediately, is saved per device, and covers:
+
+- **Sound effects** on/off (the M key still toggles at any time)
+- **Enemy health bars** above damaged enemies, color-coded green/yellow/red
+- **Screen shake** when the base takes a hit
+- **Aiming guide**: a dashed targeting line from the gun to your aim point
+- **Show FPS counter** in the footer
 
 ## Play in a browser
 
@@ -135,7 +145,7 @@ Weapons require both the necessary gun level and a one-time gold unlock cost.
 
 - **Gunnery:** 10 bullet-damage ranks (+1 each), 10 fire-rate ranks (+0.6 shots/sec each), 10 Single shot ranks, 10 Crit Chance ranks, and 10 Crit Amount ranks, for 50 total ranks. Each Single shot rank adds 50% projectile damage and multiplies fire rate by 0.8, with the fire-rate penalty compounding across ranks. Each Crit Chance rank adds 3% critical chance, reaching 30% at rank 10. Critical hits start at 150% damage, and each Crit Amount rank adds 25%, reaching 400% at rank 10. Critical hits apply to bullets and the Laser; critical bullets are pink. Focused Shot and Split Shot are mutually exclusive upgrade paths.
 - **Base:** 10 ranks each of maximum-health plating and engineering, for 20 total ranks. Engineering adds damage resistance and repairs after each wave.
-- **Shield tech:** 10 ranks each of Shield capacity (Aegis Core), Recharge (Reboot Pulse), and Deflection (Deflector), for 30 total ranks. Installing capacity adds a deflector shield with **+25 capacity per rank** that absorbs every hit before base health takes damage and fully reboots at the start of each wave; purchasing capacity refills it. Recharge adds **+3 shield regeneration per second per rank**, active after 3 seconds without the base taking a hit; the fill animates live below the base integrity bar. Deflection adds **+4% damage resistance per rank while the shield holds**. A powered dome ring is drawn over the base while the shield is up; the shield is shown in the live stats console and the strength bar only appears once capacity is installed.
+- **Shield tech:** 10 ranks each of Shield capacity (Aegis Core), Recharge (Reboot Pulse), and Deflection (Deflector), for 30 total ranks. Installing capacity adds a deflector shield with **+25 capacity per rank** that absorbs every hit before base health takes damage and fully reboots at the start of each wave; purchasing capacity refills it. Recharge adds **+3 shield regeneration per second per rank**, active after 3 seconds without the base taking a hit; the fill animates live below the base integrity bar. Deflection adds **+4% damage resistance per rank while the shield holds**. A vivid light-blue energy bubble rings the whole base while the shield holds, flashing when something strikes it; the shield is shown in the live stats console and the strength bar only appears once capacity is installed.
 - **Projectile tech:** 10 Split Shot ranks, 10 Bounce Shot ranks, 10 Bounce Range ranks, 10 Explosive Rounds ranks, and 10 damage-per-meter ranks, for 50 total ranks. Split Shot is locked and inactive while the twin machine gun is equipped. When Split Shot is active on other weapons, the shot splits after traveling 120 pixels into 1 + Split Shot rank projectiles, with a 0.12-radian spread between shots. Each Split Shot rank multiplies projectile damage by 0.8. Bounce Shot replaces wall bouncing: after a full-damage first hit, the projectile redirects to the nearest enemy behind the hit enemy within range, and each bounced hit deals 60% of normal projectile damage. Bounce Shot cannot be purchased or used while Lightning is attuned. Each Bounce Shot rank adds one enemy bounce. Bounce Range starts at 140 pixels and adds 30 pixels per rank, reaching 440 pixels at rank 10. Explosive Rounds creates 50-pixel explosions and adds 10% splash damage per rank, stacking with the Cannon's existing splash damage. One in-game meter is 100 pixels, and each Longshot rank adds 0.15% damage per meter; the distance bonus is capped at +200%.
 - **Laser tech:** 10 Penetration ranks and 10 Multi laser ranks, for 20 total ranks. The Laser must be equipped to purchase these upgrades. Each Penetration rank adds one target per beam, with 20% damage falloff per target. Each Multi laser rank adds a beam; secondary beams deal 45% damage.
 - There are 170 total upgrades across 17 branches. Later ranks require only the previous rank and gold; there are no gun-level requirements. Rank-one upgrades cost 75 gold; later ranks cost 200 × their rank number (400, 600, and so on through rank 10 at 2,000 gold). Damage, fire-rate bonuses, plating health, shield capacity, and engineering repairs scale with gun level. Gold comes from enemy takedowns and wave bonuses. The Armory is available between waves and from the pause menu.

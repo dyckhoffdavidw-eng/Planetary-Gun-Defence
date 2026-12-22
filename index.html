@@ -15,11 +15,11 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Planetary Gun Defence">
-  <link rel="stylesheet" href="styles.css?v=20261222-v161">
+  <link rel="stylesheet" href="styles.css?v=20261222-v162">
   <link rel="preload" as="image" href="space-background.jpg">
-  <script src="supabase-config.js?v=20261222-v161"></script>
-  <script src="cloud.js?v=20261222-v161"></script>
-  <script src="game.js?v=20261222-v161" defer></script>
+  <script src="supabase-config.js?v=20261222-v162"></script>
+  <script src="cloud.js?v=20261222-v162"></script>
+  <script src="game.js?v=20261222-v162" defer></script>
 </head>
 <body>
   <main class="app">
@@ -32,6 +32,7 @@
         </div>
       </div>
       <button class="icon-button" id="leaderboard-header-button" type="button">Leaderboard</button>
+      <button class="icon-button" id="options-button" type="button">Options</button>
       <button class="icon-button" id="install-button" type="button" hidden>Install app</button>
       <button class="icon-button" id="pause-button" type="button" disabled>Pause <kbd>P</kbd></button>
     </header>
@@ -105,6 +106,7 @@
           <div class="pause-actions">
             <button class="button button--primary" id="resume-button" type="button">Resume defense</button>
             <button class="button button--secondary" id="pause-armory-button" type="button">Open armory</button>
+            <button class="button button--secondary" id="pause-options-button" type="button">Options</button>
           </div>
         </div>
       </div>
@@ -222,6 +224,7 @@
       <span><strong>Pause:</strong> P or Esc</span>
       <span><strong>Mute:</strong> M</span>
       <span><strong>Weapon:</strong> <span id="footer-weapon">Rifle</span></span>
+      <span id="fps-readout" hidden>FPS 60</span>
       <span><strong>Element:</strong> <span id="footer-element">None</span> <kbd>E</kbd></span>
       <span class="image-credit">Backdrop: <a href="https://science.nasa.gov/mission/webb/" target="_blank" rel="noopener noreferrer">NASA / ESA / CSA / STScI</a></span>
     </footer>
@@ -270,6 +273,37 @@
         <p class="auth-guest-hint">You can play without an account; scores are saved locally only. Signing in posts your best run to the global leaderboard.</p>
       </div>
       <button class="overlay-close" id="account-close-button" type="button" aria-label="Close account panel">✕</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="options-overlay" hidden>
+    <div class="overlay-card overlay-card--cloud">
+      <p class="eyebrow">Systems console</p>
+      <h2>Options</h2>
+      <div class="options-list">
+        <label class="option-row">
+          <span>Sound effects<i>Keyboard shortcut: M</i></span>
+          <input type="checkbox" id="opt-sound" checked>
+        </label>
+        <label class="option-row">
+          <span>Enemy health bars<i>Shows a bar above damaged enemies</i></span>
+          <input type="checkbox" id="opt-health-bars" checked>
+        </label>
+        <label class="option-row">
+          <span>Screen shake<i>Camera kick when the base takes a hit</i></span>
+          <input type="checkbox" id="opt-screen-shake" checked>
+        </label>
+        <label class="option-row">
+          <span>Aiming guide<i>Dashed targeting line from the gun</i></span>
+          <input type="checkbox" id="opt-aim-guide">
+        </label>
+        <label class="option-row">
+          <span>Show FPS counter<i>Frame rate readout in the footer</i></span>
+          <input type="checkbox" id="opt-fps">
+        </label>
+      </div>
+      <p class="form-message" id="options-message" role="status">Changes apply immediately and are saved on this device.</p>
+      <button class="overlay-close" id="options-close-button" type="button" aria-label="Close options">✕</button>
     </div>
   </div>
 

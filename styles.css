@@ -1213,3 +1213,49 @@ button:focus-visible {
   background: #31b5ff;
   transition: width 0.2s ease;
 }
+
+/* ---- Options panel ----------------------------------------------------------- */
+
+.options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0 0;
+  text-align: left;
+}
+
+.option-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.option-row:hover {
+  border-color: var(--accent);
+}
+
+.option-row span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.9rem;
+}
+
+.option-row i {
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-style: normal;
+}
+
+.option-row input[type="checkbox"] {
+  width: 19px;
+  height: 19px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
