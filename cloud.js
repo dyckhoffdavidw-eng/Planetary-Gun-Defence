@@ -68,10 +68,6 @@ var Cloud = (function cloudModule() {
     return Boolean(session);
   }
 
-  function sessionExpiresAt() {
-    return session ? session.expiresAt : 0;
-  }
-
   function apiBase() {
     return `${String(config.url).replace(/\/+$/, '')}`;
   }
@@ -405,7 +401,6 @@ var Cloud = (function cloudModule() {
     isSignedIn,
     getUser,
     getDisplayName,
-    sessionExpiresAt,
     signUp,
     signIn,
     signOut,

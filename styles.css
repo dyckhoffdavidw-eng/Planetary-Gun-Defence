@@ -635,170 +635,6 @@ button:focus-visible {
   text-transform: uppercase;
 }
 
-.skill-trees {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.skill-tree {
-  min-width: 0;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: rgba(17, 25, 20, 0.85);
-}
-
-.skill-tree--laser {
-  grid-column: 1 / -1;
-}
-
-.skill-tree--laser .skill-branches {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.skill-tree--gun .skill-branches {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.skill-tree--projectiles {
-  grid-column: 1 / -1;
-}
-
-.skill-tree--projectiles .skill-branches {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.tree-heading {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  margin-bottom: 8px;
-  text-align: left;
-}
-
-.tree-heading h3 {
-  margin: 0;
-  font-size: 0.9rem;
-}
-
-.tree-heading p {
-  margin: 2px 0 0;
-  font-size: 0.65rem;
-}
-
-.tree-icon {
-  display: grid;
-  width: 30px;
-  height: 30px;
-  place-items: center;
-  border-radius: 8px;
-  background: rgba(88, 214, 141, 0.1);
-  color: var(--accent);
-  font-weight: 800;
-}
-
-.skill-branches {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
-}
-
-.skill-branch {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.skill-branch h4 {
-  margin: 0 0 2px;
-  color: var(--muted);
-  font-size: 0.62rem;
-  letter-spacing: 0.09em;
-  text-transform: uppercase;
-}
-
-.skill-node {
-  position: relative;
-  display: flex;
-  min-width: 0;
-  min-height: 66px;
-  padding: 7px 5px;
-  border: 1px solid var(--border);
-  border-radius: 9px;
-  align-items: center;
-  flex-direction: column;
-  background: #0f1712;
-  color: var(--text);
-  cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
-}
-
-.skill-node:not(:last-child)::after {
-  position: absolute;
-  bottom: -9px;
-  left: 50%;
-  width: 2px;
-  height: 8px;
-  background: var(--border);
-  content: '';
-}
-
-.skill-node:hover:not(:disabled) {
-  border-color: var(--accent);
-  background: var(--panel-light);
-}
-
-.skill-node:disabled {
-  cursor: default;
-}
-
-.skill-node.is-locked {
-  opacity: 0.42;
-}
-
-.skill-node.is-unaffordable {
-  opacity: 0.65;
-}
-
-.skill-node.is-owned {
-  border-color: var(--accent);
-  background: rgba(88, 214, 141, 0.1);
-}
-
-.skill-node .skill-rank {
-  color: var(--accent);
-  font-size: 0.55rem;
-  font-weight: 750;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-}
-
-.skill-node strong {
-  margin: 3px 0;
-  font-size: 0.69rem;
-  line-height: 1.2;
-}
-
-.skill-node .skill-description {
-  color: var(--muted);
-  font-size: 0.59rem;
-  line-height: 1.3;
-}
-
-.skill-node .skill-cost {
-  margin-top: 4px;
-  color: var(--credits);
-  font-size: 0.61rem;
-  font-weight: 700;
-}
-
-.skill-node.is-owned .skill-cost {
-  color: var(--accent-light);
-}
-
 .repair-service {
   display: flex;
   align-items: center;
@@ -942,14 +778,6 @@ button:focus-visible {
   .upgrade-tabs button {
     padding-right: 11px;
     padding-left: 11px;
-  }
-
-  .skill-trees {
-    grid-template-columns: 1fr;
-  }
-
-  .skill-node {
-    min-height: 68px;
   }
 
   .overlay-card--upgrades h2 {
@@ -1194,24 +1022,7 @@ button:focus-visible {
 .leaderboard-refresh {
   margin-top: 16px;
   min-width: 140px;
-}
 
-/* ---- Shield tech & deflector HUD ------------------------------------------- */
-
-.shield-track {
-  height: 6px;
-  margin-top: 6px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: #28332b;
-}
-
-.shield-fill {
-  width: 100%;
-  height: 100%;
-  border-radius: inherit;
-  background: #31b5ff;
-  transition: width 0.2s ease;
 }
 
 /* ---- Options panel ----------------------------------------------------------- */

@@ -31,11 +31,11 @@ That key is public by design: it only grants read access to the board and is pro
 
 This uses no npm packages — `cloud.js` is a small REST client that works under the strict CSP in the browser, PWA, and Electron builds. Email auto-confirmation can be turned off in Supabase (Authentication → Providers → Email) so sign-ups are immediate; otherwise new accounts must confirm by email first.
 
-## The weapon art (v1.6.1 – v1.6.5)
+## The weapon art (v1.6.1 – v1.6.6)
 
 Each weapon is drawn with hardware-grounded military/CIWS details — counterweight housings, armored shrouds with thermal vents, rivets, panel seams, ammunition drums and belts, pronged muzzle brakes, status lights, and (for the Laser) glowing capacitor cells — so the five weapons read as one mechanical system instead of a simple barrel. Uninfused shots fire as glowing lime-green plasma.
 
-## The black base, acid lines, and side turrets (v1.6.5)
+## The black base, acid lines, and side turrets (v1.6.6)
 
 The base is a bigger, more aggressive obsidian installation: black hull plating with acid-green edges, corner blades, hazard chevrons, a glowing reactor conduit, vent grilles, and radar masts, with **PGD-01** hull markings. Acid-green feed lines flow continuously through the side pods and up the pedestal into the turret, and the same lime plasma powers the gun's shots.
 
