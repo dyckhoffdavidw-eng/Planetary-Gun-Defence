@@ -82,6 +82,7 @@ const THORNS_DAMAGE_PER_RANK = 12;
 const BULWARK_REDUCTION_PER_RANK = 0.05;
 const SIDE_TURRET_RANGE = 420;
 const SIDE_TURRET_COOLDOWN = 1.1;
+const SIDE_TOWER_COST = 5000;
 const skillRankNumerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
 
 // ---- Player options ----------------------------------------------------------
@@ -393,6 +394,8 @@ let shieldRegenDelayTimer = 0;
 let leftTurret = { aimAngle: Math.PI, cooldown: 0 };
 let rightTurret = { aimAngle: 0, cooldown: 0 };
 let turretBullets = [];
+let leftTowerOwned = false;
+let rightTowerOwned = false;
 let enemies = [];
 let pendingSplits = [];
 let bullets = [];
@@ -618,6 +621,8 @@ function startGame() {
   leftTurret = { aimAngle: Math.PI, cooldown: 0 };
   rightTurret = { aimAngle: 0, cooldown: 0 };
   turretBullets = [];
+  leftTowerOwned = false;
+  rightTowerOwned = false;
   currentWeapon = 'rifle';
   currentElement = 'none';
   lightningArcs = [];
@@ -1060,8 +1065,8 @@ function sideTurretDamage() {
 function updateSideTurrets(deltaTime) {
   const turretY = height - 18;
   const configs = [
-    { turret: leftTurret, side: -1 },
-    { turret: rightTurret, side: 1 }
+    { turret: leftTurret, side: -1, owned: leftTowerOwned },
+    { turret: rightTurret, side: 1, owned: rightTowerOwned }
   ];
   for (const config of configs) {
     const turret = config.turret;
@@ -1077,26 +1082,30 @@ function updateSideTurrets(deltaTime) {
         target = enemy;
       }
     }
-    if (target) {
+    if (target && config.owned) {
       const desired = Math.atan2(target.y - turretY, target.x - turretX);
       turret.aimAngle = desired;
       turret.cooldown -= deltaTime;
       if (turret.cooldown <= 0) {
         turret.cooldown = SIDE_TURRET_COOLDOWN;
         const speed = 520;
-        const muzzleX = turretX + Math.cos(desired) * 16;
-        const muzzleY = turretY + Math.sin(desired) * 16;
-        turretBullets.push({
-          x: muzzleX,
-          y: muzzleY,
-          previousX: muzzleX,
-          previousY: muzzleY,
-          vx: Math.cos(desired) * speed,
-          vy: Math.sin(desired) * speed,
-          damage: sideTurretDamage(),
-          life: 3
-        });
-        addParticles(muzzleX, muzzleY, '#7cff4f', 2, 34);
+        const spreadX = Math.cos(turret.aimAngle + Math.PI / 2) * 4;
+        const spreadY = Math.sin(turret.aimAngle + Math.PI / 2) * 4;
+        for (const spread of [-1, 1]) {
+          const muzzleX = turretX + Math.cos(desired) * 22 + spreadX * spread;
+          const muzzleY = turretY + Math.sin(desired) * 22 + spreadY * spread;
+          turretBullets.push({
+            x: muzzleX,
+            y: muzzleY,
+            previousX: muzzleX,
+            previousY: muzzleY,
+            vx: Math.cos(desired) * speed,
+            vy: Math.sin(desired) * speed,
+            damage: sideTurretDamage(),
+            life: 3
+          });
+          addParticles(muzzleX, muzzleY, '#7cff4f', 2, 34);
+        }
       }
     } else {
       turret.cooldown = Math.max(0, turret.cooldown - deltaTime);
@@ -1408,6 +1417,48 @@ function buildWeaponCards() {
     weaponNodes.set(weapon.id, button);
     weaponGrid.appendChild(button);
   }
+
+  const towerCard = document.createElement('button');
+  towerCard.type = 'button';
+  towerCard.className = 'weapon-card';
+  towerCard.dataset.weapon = 'side-towers';
+  towerCard.innerHTML = `
+    <span class="weapon-icon" aria-hidden="true">⛨</span>
+    <strong>Side defense towers</strong>
+    <span class="weapon-description">A big twin-barrel auto-turret on each side pod. They fight for you.</span>
+    <span class="weapon-action">${SIDE_TOWER_COST.toLocaleString('en-US')} gold</span>
+  `;
+  towerCard.addEventListener('click', buySideTowers);
+  weaponNodes.set('side-towers', towerCard);
+  weaponGrid.appendChild(towerCard);
+}
+
+function buySideTowers() {
+  if (!isArmoryOpen()) return;
+  if (leftTowerOwned && rightTowerOwned) {
+    upgradeMessage.textContent = 'Both side defense towers are online.';
+    return;
+  }
+  if (credits < SIDE_TOWER_COST) {
+    upgradeMessage.textContent = `Each tower costs ${SIDE_TOWER_COST.toLocaleString('en-US')} gold.`;
+    return;
+  }
+  credits -= SIDE_TOWER_COST;
+  let towerPosition;
+  if (!leftTowerOwned) {
+    leftTowerOwned = true;
+    towerPosition = 'Left';
+  } else {
+    rightTowerOwned = true;
+    towerPosition = 'Right';
+  }
+  const bothOnline = leftTowerOwned && rightTowerOwned;
+  upgradeMessage.textContent = bothOnline
+    ? 'Both defense towers online: the flanks are covered.'
+    : `${towerPosition} tower online — 5,000 more gold for the ${towerPosition === 'Left' ? 'right' : 'left'} one.`;
+  gameAudio.playShot('rifle');
+  updateHUD();
+  updateUpgradeUI();
 }
 
 function buildElementCards() {
@@ -1643,6 +1694,16 @@ function updateUpgradeUI() {
     cell.classList.toggle('is-next', !owned && !locked && !pathLock && !weaponLocked && currentLevel === skill.rank - 1);
     cell.classList.toggle('is-unaffordable', unaffordable);
     cell.setAttribute('aria-pressed', String(owned));
+  }
+
+  const towerCard = weaponNodes.get('side-towers');
+  if (towerCard) {
+    const bothOwned = leftTowerOwned && rightTowerOwned;
+    towerCard.disabled = bothOwned;
+    towerCard.classList.toggle('is-installed', bothOwned);
+    towerCard.querySelector('.weapon-action').textContent = bothOwned
+      ? 'Online'
+      : leftTowerOwned ? `Second tower · ${SIDE_TOWER_COST.toLocaleString('en-US')} gold` : `${SIDE_TOWER_COST.toLocaleString('en-US')} gold`;
   }
 
   for (const [stat, statusElement] of skillBranchStatus) {
@@ -2333,35 +2394,66 @@ function drawBase() {
   context.fillRect(baseX + 101, baseY + 12, 5, 3);
   context.restore();
 
-  // Side weapon mounts: compact auto-turrets facing outward.
-  context.save();
-  context.translate(baseX - 71, baseY + 26);
-  context.rotate(leftTurret.aimAngle);
-  context.fillStyle = '#10161a';
-  context.beginPath();
-  context.arc(0, 0, 7, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = '#7cff4f';
-  context.lineWidth = 2;
-  context.beginPath();
-  context.moveTo(0, 0);
-  context.lineTo(15, 0);
-  context.stroke();
-  context.restore();
-  context.save();
-  context.translate(baseX + 71, baseY + 26);
-  context.rotate(rightTurret.aimAngle);
-  context.fillStyle = '#10161a';
-  context.beginPath();
-  context.arc(0, 0, 7, 0, Math.PI * 2);
-  context.fill();
-  context.strokeStyle = '#7cff4f';
-  context.lineWidth = 2;
-  context.beginPath();
-  context.moveTo(0, 0);
-  context.lineTo(15, 0);
-  context.stroke();
-  context.restore();
+  // Side defense towers: one big twin-barrel mount per pod. Locked pads show
+  // the price until the towers are bought in the Armory.
+  for (const mount of [[-1, leftTurret, leftTowerOwned], [1, rightTurret, rightTowerOwned]]) {
+    const side = mount[0];
+    const towerTurret = mount[1];
+    const towerOwned = mount[2];
+    const towerX = baseX + side * 71;
+    const towerY = baseY + 24;
+    context.save();
+    context.translate(towerX, towerY);
+    fillPolygon([[-17, 12], [-13, -13], [13, -13], [17, 12]], '#0d1114');
+    context.strokeStyle = '#26302a';
+    context.lineWidth = 1.2;
+    context.stroke();
+    fillPolygon([[-10, 2], [-6, -12], [6, -12], [10, 2], [6, 9], [-6, 9]], '#10161a');
+    context.strokeStyle = towerOwned ? '#7cff4f' : '#26302a';
+    context.lineWidth = 1.2;
+    context.stroke();
+    if (towerOwned) {
+      context.save();
+      context.rotate(towerTurret.aimAngle);
+      context.fillStyle = '#04060a';
+      context.beginPath();
+      context.arc(0, 0, 9, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = '#7cff4f';
+      context.lineWidth = 2.5;
+      context.beginPath();
+      context.moveTo(4, -4);
+      context.lineTo(24, -4);
+      context.moveTo(4, 4);
+      context.lineTo(24, 4);
+      context.stroke();
+      context.fillStyle = '#b6ff57';
+      context.fillRect(22, -5.5, 3, 3);
+      context.fillRect(22, 2.5, 3, 3);
+      context.restore();
+      context.save();
+      context.shadowColor = '#7cff4f';
+      context.shadowBlur = 6 + pulse * 4;
+      context.fillStyle = 'rgba(160, 255, 100, 0.8)';
+      context.beginPath();
+      context.arc(0, 0, 4, 0, Math.PI * 2);
+      context.fill();
+      context.restore();
+    } else {
+      context.fillStyle = '#04060a';
+      context.beginPath();
+      context.arc(0, 0, 7, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = '#3d4a38';
+      context.lineWidth = 1.5;
+      context.stroke();
+      context.fillStyle = 'rgba(124, 255, 79, 0.75)';
+      context.font = '700 8px system-ui';
+      context.textAlign = 'center';
+      context.fillText('5K', 0, -17);
+    }
+    context.restore();
+  }
 
   // Panel fasteners and identification markings.
   context.fillStyle = '#7cff4f';

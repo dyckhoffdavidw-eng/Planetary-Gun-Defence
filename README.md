@@ -31,15 +31,15 @@ That key is public by design: it only grants read access to the board and is pro
 
 This uses no npm packages — `cloud.js` is a small REST client that works under the strict CSP in the browser, PWA, and Electron builds. Email auto-confirmation can be turned off in Supabase (Authentication → Providers → Email) so sign-ups are immediate; otherwise new accounts must confirm by email first.
 
-## The weapon art (v1.6.1 – v1.6.3)
+## The weapon art (v1.6.1 – v1.6.4)
 
 Each weapon is drawn with hardware-grounded military/CIWS details — counterweight housings, armored shrouds with thermal vents, rivets, panel seams, ammunition drums and belts, pronged muzzle brakes, status lights, and (for the Laser) glowing capacitor cells — so the five weapons read as one mechanical system instead of a simple barrel. Uninfused shots fire as glowing lime-green plasma.
 
-## The black base, acid lines, and side turrets (v1.6.3)
+## The black base, acid lines, and side turrets (v1.6.4)
 
 The base is a bigger, more aggressive obsidian installation: black hull plating with acid-green edges, corner blades, hazard chevrons, a glowing reactor conduit, vent grilles, and radar masts, with **PGD-01** hull markings. Acid-green feed lines flow continuously through the side pods and up the pedestal into the turret, and the same lime plasma powers the gun's shots.
 
-Two **side weapon mounts** — one auto-turret on each side pod — defend the base on their own. Each tracks the closest creature on its side within range, tracks smoothly, fires lime plasma bolts roughly once per second, and deals light damage that scales with gun level. Their kills pay out the usual gold and XP.
+Two side **defense towers** — one on each pod, unlocked from the Armory's Weapons tab for **5,000 gold each** — defend the base on their own. Each big twin-barrel turret tracks the closest creature on its side, fires lime plasma bolts about once per second, and deals light damage that scales with gun level. Their kills pay out the usual gold and XP. Locked towers show their 5K price on the pad.
 
 ## Player options (v1.6.2)
 

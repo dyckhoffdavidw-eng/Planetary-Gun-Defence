@@ -1,6 +1,6 @@
 {
   "name": "planetary-gun-defence",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "Planetary Gun Defence: a base-defence game with gun and base skill trees.",
   "main": "main.cjs",
   "private": true,
