@@ -1,6 +1,6 @@
 {
   "name": "planetary-gun-defence",
-  "version": "1.6.6",
+  "version": "1.6.7",
   "description": "Planetary Gun Defence: a base-defence game with gun and base skill trees.",
   "main": "main.cjs",
   "private": true,
@@ -34,7 +34,11 @@
       "space-background.jpg"
     ],
     "win": {
-      "target": ["nsis", "portable", "zip"],
+      "target": [
+        "nsis",
+        "portable",
+        "zip"
+      ],
       "icon": "icon.png"
     },
     "portable": {
